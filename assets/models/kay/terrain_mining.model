@@ -1,0 +1,11 @@
+mesh: "/assets/gltf/terrain_mining.gltf"
+name: "terrain_mining"
+create_go_bones: false
+materials {
+  name: "spacebits_texture"
+  material: "/assets/materials/ground.material"
+  textures {
+    sampler: "tex0"
+    texture: "/assets/textures/ground_08_basecolor_256.png"
+  }
+}

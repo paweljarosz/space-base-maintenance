@@ -1,0 +1,12 @@
+default_animation: "smoke"
+material: "/assets/materials/sun_billboard.material"
+blend_mode: BLEND_MODE_ADD
+size {
+  x: 8.0
+  y: 8.0
+}
+size_mode: SIZE_MODE_MANUAL
+textures {
+  sampler: "texture_sampler"
+  texture: "/assets/smoke/smoke.atlas"
+}

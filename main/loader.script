@@ -1,0 +1,83 @@
+local app_bus = require("main.app.bus")
+local app_log = require("main.app.log")
+local app_runtime = require("main.app.runtime")
+local messages = require("main.app.messages")
+
+local MSG_MENU_RESTART = messages.MENU_RESTART
+local MSG_MENU_START = messages.MENU_START
+local MSG_PROXY_LOADED = hash("proxy_loaded")
+local MSG_SET_TIME_PROXY = messages.SET_TIME_PROXY
+local MSG_SET_TIME_SCALE = messages.SET_TIME_SCALE
+local MSG_SET_UI_PAUSE = messages.SET_UI_PAUSE
+local MSG_RESTART_GAME = messages.RESTART_GAME
+local TIME_STEP_MODE_CONTINUOUS = 0
+
+local function apply_time_scale(self)
+	local factor = self.time_scale
+	if self.menu_pause or self.ui_pause then
+		factor = 0.0
+	end
+
+	messages.send_to("#game", "set_time_step", {
+		factor = factor,
+		mode = TIME_STEP_MODE_CONTINUOUS,
+	})
+end
+
+function init(self)
+	app_runtime.init()
+	messages.send_to(".", "acquire_input_focus")
+
+	self.logger = app_log.get("loader")
+	self.proxy_loaded = false
+	self.time_scale = 1.0
+	self.menu_pause = true
+	self.ui_pause = false
+	self.pending_restart = false
+
+	self.logger:info("Loader initialized.")
+	app_bus.emit(app_bus.EVENT_BOOTSTRAP_READY)
+	messages.send_to("#game", "async_load")
+end
+
+function on_message(self, message_id, message, sender)
+	if message_id == MSG_PROXY_LOADED then
+		self.proxy_loaded = true
+		messages.send_to(sender, "init")
+		messages.send_to(sender, "enable")
+		apply_time_scale(self)
+		messages.send_to(messages.URL_MAIN_CONTROLLER, MSG_SET_TIME_PROXY, { scale = self.time_scale })
+		self.logger:info("Gameplay proxy loaded.")
+		app_bus.emit(app_bus.EVENT_PROXY_LOADED, { sender = sender })
+		if self.pending_restart then
+			messages.send_to(messages.URL_MAIN_CONTROLLER, MSG_RESTART_GAME)
+			self.pending_restart = false
+		end
+	elseif message_id == MSG_SET_TIME_SCALE then
+		self.time_scale = message.scale or self.time_scale
+		if self.proxy_loaded then
+			apply_time_scale(self)
+		end
+	elseif message_id == MSG_SET_UI_PAUSE then
+		self.ui_pause = message.paused == 1
+		if self.proxy_loaded then
+			apply_time_scale(self)
+		end
+	elseif message_id == MSG_MENU_START then
+		self.menu_pause = false
+		if self.proxy_loaded then
+			apply_time_scale(self)
+		end
+		self.logger:info("Run started from main menu.")
+		app_bus.emit(app_bus.EVENT_RUN_STARTED)
+	elseif message_id == MSG_MENU_RESTART then
+		self.menu_pause = false
+		if self.proxy_loaded then
+			apply_time_scale(self)
+			messages.send_to(messages.URL_MAIN_CONTROLLER, MSG_RESTART_GAME)
+		else
+			self.pending_restart = true
+		end
+		self.logger:info("Run restart requested from main menu.")
+	end
+end

@@ -1,0 +1,43 @@
+go.property("start_x", 0.0)
+go.property("start_y", 0.16)
+go.property("start_z", 0.0)
+go.property("end_x", 0.0)
+go.property("end_y", 0.16)
+go.property("end_z", 0.0)
+go.property("travel_time", 6.0)
+
+local messages = require("main.app.messages")
+
+local DUST = "#dust"
+local DUST_STOP_RATIO = 0.82
+local MSG_WIND_GUST_FINISHED = messages.WIND_GUST_FINISHED
+
+local function delete_self()
+	messages.send_to(messages.URL_MAIN_CONTROLLER, MSG_WIND_GUST_FINISHED)
+	go.delete()
+end
+
+function init(self)
+	self.elapsed = 0.0
+	self.travel_time = math.max(self.travel_time, 0.1)
+	self.start_position = vmath.vector3(self.start_x, self.start_y, self.start_z)
+	self.dust_stopped = false
+
+	go.set_position(self.start_position)
+	particlefx.play(DUST)
+end
+
+function update(self, dt)
+	self.elapsed = self.elapsed + dt
+
+	local t = math.min(self.elapsed / self.travel_time, 1.0)
+
+	if not self.dust_stopped and t >= DUST_STOP_RATIO then
+		self.dust_stopped = true
+		particlefx.stop(DUST)
+	end
+
+	if t >= 1.0 then
+		delete_self()
+	end
+end

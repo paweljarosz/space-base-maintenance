@@ -1,0 +1,54 @@
+local audio = require("main.audio")
+local druid = require("druid.druid")
+local app_log = require("main.app.log")
+local app_runtime = require("main.app.runtime")
+local messages = require("main.app.messages")
+
+local MSG_MENU_RESTART = messages.MENU_RESTART
+local MSG_MENU_START = messages.MENU_START
+local TARGET = messages.URL_UI_CONTROLLER
+
+local function on_start_pressed()
+	audio.play(audio.CUE_UI_CONFIRM)
+	messages.send_to(TARGET, MSG_MENU_START)
+end
+
+local function on_restart_pressed()
+	audio.play(audio.CUE_UI_CONFIRM)
+	messages.send_to(TARGET, MSG_MENU_RESTART)
+end
+
+function init(self)
+	app_runtime.init()
+	messages.send_to(".", "acquire_input_focus")
+
+	self.logger = app_log.get("menu")
+	self.druid = druid.new(self)
+	self.start_button = self.druid:new_button("start_btn", on_start_pressed)
+	self.restart_button = self.druid:new_button("restart_btn", on_restart_pressed)
+	self.logger:info("Main menu popup initialized.")
+end
+
+function final(self)
+	if self.logger then
+		self.logger:info("Main menu popup finalized.")
+	end
+	self.druid:final()
+end
+
+function update(self, dt)
+	self.druid:update(dt)
+end
+
+function on_message(self, message_id, message, sender)
+	self.druid:on_message(message_id, message, sender)
+end
+
+function on_input(self, action_id, action)
+	local handled = self.druid:on_input(action_id, action)
+	if handled then
+		return true
+	end
+
+	return action_id == hash("touch")
+end

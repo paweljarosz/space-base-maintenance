@@ -1,0 +1,123 @@
+go.property("preview", false)
+go.property("animate_in", true)
+go.property("part_1", hash(""))
+go.property("part_2", hash(""))
+go.property("part_3", hash(""))
+go.property("part_4", hash(""))
+go.property("part_5", hash(""))
+go.property("part_6", hash(""))
+
+local mathx = require("main.app.mathx")
+local messages = require("main.app.messages")
+
+local EMPTY_HASH = hash("")
+local MSG_SET_PREVIEW_STATE = messages.SET_PREVIEW_STATE
+local MSG_SET_INTEGRITY = messages.SET_INTEGRITY
+local NORMAL_TINT = vmath.vector4(1.0, 1.0, 1.0, 1.0)
+local PREVIEW_OK_TINT = vmath.vector4(0.42, 1.0, 0.56, 0.95)
+local PREVIEW_BAD_TINT = vmath.vector4(1.0, 0.36, 0.32, 0.95)
+local DAMAGE_YELLOW_TINT = vmath.vector4(1.0, 0.95, 0.76, 1.0)
+local DAMAGE_ORANGE_TINT = vmath.vector4(1.0, 0.80, 0.58, 1.0)
+local DAMAGE_RED_BASE_TINT = vmath.vector4(1.0, 0.56, 0.56, 1.0)
+local HIDDEN_SCALE = vmath.vector3(0.0001, 0.0001, 0.0001)
+local PART_FIELDS = {
+	"part_1",
+	"part_2",
+	"part_3",
+	"part_4",
+	"part_5",
+	"part_6",
+}
+
+local function part_url(part_hash)
+	return msg.url(nil, go.get_id(), part_hash)
+end
+
+local function set_component_tint(part_hash, tint)
+	if part_hash == EMPTY_HASH then
+		return
+	end
+
+	pcall(go.set, part_url(part_hash), "tint", tint)
+end
+
+local function each_extra_part(self, callback)
+	for _, field in ipairs(PART_FIELDS) do
+		callback(self[field])
+	end
+end
+
+local function apply_visibility(self)
+	if not self.preview then
+		return
+	end
+
+	go.set_scale(self.preview_visible and self.visible_scale or HIDDEN_SCALE)
+end
+
+local function apply_tint(self)
+	local tint = NORMAL_TINT
+	if self.preview then
+		tint = self.can_place and PREVIEW_OK_TINT or PREVIEW_BAD_TINT
+	else
+		local integrity = mathx.clamp(self.integrity or 1.0, 0.0, 1.0)
+		if integrity <= 0.10 then
+			local damage_mix = mathx.clamp((0.10 - integrity) / 0.10, 0.0, 1.0)
+			tint = vmath.vector4(
+				DAMAGE_RED_BASE_TINT.x,
+				DAMAGE_RED_BASE_TINT.y - (damage_mix * 0.32),
+				DAMAGE_RED_BASE_TINT.z - (damage_mix * 0.32),
+				1.0
+			)
+		elseif integrity <= 0.20 then
+			tint = DAMAGE_ORANGE_TINT
+		elseif integrity <= 0.30 then
+			tint = DAMAGE_YELLOW_TINT
+		end
+	end
+
+	each_extra_part(self, function(part_hash)
+		set_component_tint(part_hash, tint)
+	end)
+end
+
+local function animate_spawn(self)
+	local rise_position = self.origin_position + vmath.vector3(0.0, 1.35, 0.0)
+	local squash_scale = vmath.vector3(0.20, 1.45, 0.20)
+	local overshoot_position = self.origin_position - vmath.vector3(0.0, 0.12, 0.0)
+	local overshoot_scale = vmath.vector3(1.14, 0.86, 1.14)
+
+	go.set_position(rise_position)
+	go.set_scale(squash_scale)
+	go.animate(".", "position", go.PLAYBACK_ONCE_FORWARD, overshoot_position, go.EASING_OUTBOUNCE, 0.22, 0.0)
+	go.animate(".", "position", go.PLAYBACK_ONCE_FORWARD, self.origin_position, go.EASING_INOUTSINE, 0.10, 0.22)
+	go.animate(".", "scale", go.PLAYBACK_ONCE_FORWARD, overshoot_scale, go.EASING_OUTBACK, 0.20, 0.0)
+	go.animate(".", "scale", go.PLAYBACK_ONCE_FORWARD, vmath.vector3(1.0, 1.0, 1.0), go.EASING_INOUTSINE, 0.12, 0.20)
+end
+
+function init(self)
+	self.origin_position = go.get_position()
+	self.visible_scale = go.get_scale()
+	self.can_place = true
+	self.integrity = 1.0
+	self.preview_visible = true
+
+	apply_visibility(self)
+	apply_tint(self)
+
+	if not self.preview and self.animate_in then
+		animate_spawn(self)
+	end
+end
+
+function on_message(self, message_id, message, sender)
+	if message_id == MSG_SET_PREVIEW_STATE then
+		self.preview_visible = message.visible ~= 0
+		self.can_place = message.can_place == 1
+		apply_visibility(self)
+		apply_tint(self)
+	elseif message_id == MSG_SET_INTEGRITY then
+		self.integrity = mathx.clamp(message.value or 1.0, 0.0, 1.0)
+		apply_tint(self)
+	end
+end

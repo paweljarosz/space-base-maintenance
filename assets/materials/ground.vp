@@ -1,0 +1,41 @@
+#version 140
+
+in highp vec4 position;
+in mediump vec2 texcoord0;
+in highp vec3 normal;
+
+uniform vs_uniforms
+{
+	highp mat4 mtx_world;
+	highp mat4 mtx_normal;
+	highp mat4 mtx_view;
+	highp mat4 mtx_proj;
+	highp mat4 mtx_light;
+	highp vec4 curve_origin;
+	highp vec4 curve;
+	highp vec4 ground_uv;
+};
+
+out highp vec4 var_view_position;
+out highp vec4 var_position;
+out highp vec3 var_normal;
+out mediump vec2 var_texcoord0;
+out highp vec4 var_texcoord0_shadow;
+
+void main()
+{
+	vec4 pw = mtx_world * vec4(position.xyz, 1.0);
+	vec4 to_curve_origin = curve_origin - pw;
+	float kz = to_curve_origin.z * to_curve_origin.z;
+	float kx = to_curve_origin.x * to_curve_origin.x;
+	pw.y = pw.y - (kz * curve.z) - (kx * curve.x);
+	pw.x = pw.x - (kz * curve.w);
+
+	vec4 p = mtx_view * pw;
+	var_view_position = p;
+	var_position = pw;
+	var_texcoord0 = pw.xz * ground_uv.xy + ground_uv.zw;
+	var_texcoord0_shadow = mtx_light * pw;
+	var_normal = normalize((mtx_world * vec4(normal, 0.0)).xyz);
+	gl_Position = mtx_proj * p;
+}

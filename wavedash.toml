@@ -1,0 +1,7 @@
+# Replace this with the game ID from the Wavedash Developer Portal.
+game_id = "j97fksgx71v554hv5n8pe0r11185egfa"
+
+# Bundle the Defold HTML5 export into this folder before running wavedash dev/push.
+upload_dir = "./dist"
+
+entrypoint = "index.html"

@@ -1,0 +1,27 @@
+#version 140
+
+in highp vec4 position;
+in mediump vec2 texcoord0;
+
+uniform vs_uniforms
+{
+	highp mat4 mtx_world;
+	highp mat4 mtx_view;
+	highp mat4 mtx_proj;
+	highp vec4 curve_origin;
+	highp vec4 curve;
+};
+
+out mediump vec2 var_texcoord0;
+
+void main()
+{
+	vec4 pw = mtx_world * vec4(position.xyz, 1.0);
+	vec4 to_curve_origin = curve_origin - pw;
+	float kz = to_curve_origin.z * to_curve_origin.z;
+	float kx = to_curve_origin.x * to_curve_origin.x;
+	pw.y = pw.y - (kz * curve.z) - (kx * curve.x);
+	pw.x = pw.x - (kz * curve.w);
+	gl_Position = mtx_proj * (mtx_view * pw);
+	var_texcoord0 = texcoord0;
+}

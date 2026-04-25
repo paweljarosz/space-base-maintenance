@@ -1,0 +1,2147 @@
+script: "/main/hud.gui_script"
+fonts {
+  name: "ui"
+  font: "/assets/fonts/main.font"
+}
+textures {
+  name: "druid"
+  texture: "/druid/druid.atlas"
+}
+nodes {
+  position {
+    x: 480.0
+    y: 320.0
+  }
+  size {
+    x: 200.0
+    y: 100.0
+  }
+  type: TYPE_BOX
+  id: "root"
+  adjust_mode: ADJUST_MODE_STRETCH
+  layer: "graphics"
+  inherit_alpha: true
+  size_mode: SIZE_MODE_AUTO
+  visible: false
+}
+nodes {
+  position {
+    y: -320.0
+  }
+  size {
+    x: 200.0
+    y: 100.0
+  }
+  type: TYPE_BOX
+  id: "south"
+  adjust_mode: ADJUST_MODE_STRETCH
+  parent: "root"
+  layer: "graphics"
+  inherit_alpha: true
+  size_mode: SIZE_MODE_AUTO
+  visible: false
+}
+nodes {
+  position {
+    y: 37.0
+  }
+  size {
+    x: 920.0
+    y: 60.0
+  }
+  color {
+    x: 0.1
+    y: 0.12
+    z: 0.16
+  }
+  type: TYPE_BOX
+  texture: "druid/rect_round2_width2"
+  id: "bottom_panel"
+  parent: "south"
+  layer: "graphics"
+  inherit_alpha: true
+  slice9 {
+    x: 4.0
+    y: 4.0
+    z: 4.0
+    w: 4.0
+  }
+  alpha: 0.9
+}
+nodes {
+  position {
+    x: -459.0
+    y: 35.0
+  }
+  scale {
+    x: 0.4
+    y: 0.4
+  }
+  size {
+    x: 1080.0
+    y: 104.0
+  }
+  color {
+    x: 0.92
+    y: 0.94
+    z: 0.98
+  }
+  type: TYPE_TEXT
+  text: "No Selection"
+  font: "ui"
+  id: "selection_text"
+  pivot: PIVOT_SW
+  parent: "bottom_panel"
+  layer: "text"
+  inherit_alpha: true
+  shadow_alpha: 0.0
+}
+nodes {
+  position {
+    x: -394.0
+  }
+  size {
+    x: 90.0
+    y: 36.0
+  }
+  color {
+    x: 0.23
+    y: 0.25
+    z: 0.3
+  }
+  type: TYPE_BOX
+  texture: "druid/pixel"
+  id: "build_habitat_btn"
+  parent: "bottom_panel"
+  layer: "graphics"
+  inherit_alpha: true
+  alpha: 0.8
+}
+nodes {
+  scale {
+    x: 0.45
+    y: 0.45
+  }
+  size {
+    x: 160.0
+    y: 40.0
+  }
+  color {
+    x: 0.95
+    y: 0.97
+  }
+  type: TYPE_TEXT
+  text: "HAB"
+  font: "ui"
+  id: "build_habitat_label"
+  parent: "build_habitat_btn"
+  layer: "text"
+  inherit_alpha: true
+  shadow_alpha: 0.0
+}
+nodes {
+  position {
+    x: -298.0
+  }
+  size {
+    x: 90.0
+    y: 36.0
+  }
+  color {
+    x: 0.23
+    y: 0.25
+    z: 0.3
+  }
+  type: TYPE_BOX
+  texture: "druid/pixel"
+  id: "build_solar_btn"
+  parent: "bottom_panel"
+  layer: "graphics"
+  inherit_alpha: true
+  alpha: 0.8
+}
+nodes {
+  scale {
+    x: 0.45
+    y: 0.45
+  }
+  size {
+    x: 160.0
+    y: 40.0
+  }
+  color {
+    x: 0.95
+    y: 0.97
+  }
+  type: TYPE_TEXT
+  text: "SOL"
+  font: "ui"
+  id: "build_solar_label"
+  parent: "build_solar_btn"
+  layer: "text"
+  inherit_alpha: true
+  shadow_alpha: 0.0
+}
+nodes {
+  position {
+    x: -202.0
+  }
+  size {
+    x: 90.0
+    y: 36.0
+  }
+  color {
+    x: 0.23
+    y: 0.25
+    z: 0.3
+  }
+  type: TYPE_BOX
+  texture: "druid/pixel"
+  id: "build_wind_btn"
+  parent: "bottom_panel"
+  layer: "graphics"
+  inherit_alpha: true
+  alpha: 0.8
+}
+nodes {
+  scale {
+    x: 0.45
+    y: 0.45
+  }
+  size {
+    x: 160.0
+    y: 40.0
+  }
+  color {
+    x: 0.95
+    y: 0.97
+  }
+  type: TYPE_TEXT
+  text: "WIND"
+  font: "ui"
+  id: "build_wind_label"
+  parent: "build_wind_btn"
+  layer: "text"
+  inherit_alpha: true
+  shadow_alpha: 0.0
+}
+nodes {
+  position {
+    x: -106.0
+  }
+  size {
+    x: 90.0
+    y: 36.0
+  }
+  color {
+    x: 0.23
+    y: 0.25
+    z: 0.3
+  }
+  type: TYPE_BOX
+  texture: "druid/pixel"
+  id: "build_oxygen_btn"
+  parent: "bottom_panel"
+  layer: "graphics"
+  inherit_alpha: true
+  alpha: 0.8
+}
+nodes {
+  scale {
+    x: 0.45
+    y: 0.45
+  }
+  size {
+    x: 160.0
+    y: 40.0
+  }
+  color {
+    x: 0.95
+    y: 0.97
+  }
+  type: TYPE_TEXT
+  text: "O2"
+  font: "ui"
+  id: "build_oxygen_label"
+  parent: "build_oxygen_btn"
+  layer: "text"
+  inherit_alpha: true
+  shadow_alpha: 0.0
+}
+nodes {
+  position {
+    x: -10.0
+  }
+  size {
+    x: 90.0
+    y: 36.0
+  }
+  color {
+    x: 0.23
+    y: 0.25
+    z: 0.3
+  }
+  type: TYPE_BOX
+  texture: "druid/pixel"
+  id: "build_farm_btn"
+  parent: "bottom_panel"
+  layer: "graphics"
+  inherit_alpha: true
+  alpha: 0.8
+}
+nodes {
+  scale {
+    x: 0.45
+    y: 0.45
+  }
+  size {
+    x: 160.0
+    y: 40.0
+  }
+  color {
+    x: 0.95
+    y: 0.97
+  }
+  type: TYPE_TEXT
+  text: "FARM"
+  font: "ui"
+  id: "build_farm_label"
+  parent: "build_farm_btn"
+  layer: "text"
+  inherit_alpha: true
+  shadow_alpha: 0.0
+}
+nodes {
+  position {
+    x: 86.0
+  }
+  size {
+    x: 90.0
+    y: 36.0
+  }
+  color {
+    x: 0.23
+    y: 0.25
+    z: 0.3
+  }
+  type: TYPE_BOX
+  texture: "druid/pixel"
+  id: "build_recycler_btn"
+  parent: "bottom_panel"
+  layer: "graphics"
+  inherit_alpha: true
+  alpha: 0.8
+}
+nodes {
+  scale {
+    x: 0.45
+    y: 0.45
+  }
+  size {
+    x: 160.0
+    y: 40.0
+  }
+  color {
+    x: 0.95
+    y: 0.97
+  }
+  type: TYPE_TEXT
+  text: "REC"
+  font: "ui"
+  id: "build_recycler_label"
+  parent: "build_recycler_btn"
+  layer: "text"
+  inherit_alpha: true
+  shadow_alpha: 0.0
+}
+nodes {
+  position {
+    x: 182.0
+  }
+  size {
+    x: 90.0
+    y: 36.0
+  }
+  color {
+    x: 0.23
+    y: 0.25
+    z: 0.3
+  }
+  type: TYPE_BOX
+  texture: "druid/pixel"
+  id: "build_mine_btn"
+  parent: "bottom_panel"
+  layer: "graphics"
+  inherit_alpha: true
+  alpha: 0.8
+}
+nodes {
+  scale {
+    x: 0.45
+    y: 0.45
+  }
+  size {
+    x: 160.0
+    y: 40.0
+  }
+  color {
+    x: 0.95
+    y: 0.97
+  }
+  type: TYPE_TEXT
+  text: "MINE"
+  font: "ui"
+  id: "build_mine_label"
+  parent: "build_mine_btn"
+  layer: "text"
+  inherit_alpha: true
+  shadow_alpha: 0.0
+}
+nodes {
+  position {
+    x: 278.0
+  }
+  size {
+    x: 90.0
+    y: 36.0
+  }
+  color {
+    x: 0.23
+    y: 0.25
+    z: 0.3
+  }
+  type: TYPE_BOX
+  texture: "druid/pixel"
+  id: "build_pad_btn"
+  parent: "bottom_panel"
+  layer: "graphics"
+  inherit_alpha: true
+  alpha: 0.8
+}
+nodes {
+  scale {
+    x: 0.45
+    y: 0.45
+  }
+  size {
+    x: 160.0
+    y: 40.0
+  }
+  color {
+    x: 0.95
+    y: 0.97
+  }
+  type: TYPE_TEXT
+  text: "PAD"
+  font: "ui"
+  id: "build_pad_label"
+  parent: "build_pad_btn"
+  layer: "text"
+  inherit_alpha: true
+  shadow_alpha: 0.0
+}
+nodes {
+  position {
+    x: 394.0
+  }
+  size {
+    x: 110.0
+    y: 36.0
+  }
+  color {
+    x: 0.23
+    y: 0.25
+    z: 0.3
+  }
+  type: TYPE_BOX
+  texture: "druid/pixel"
+  id: "cancel_btn"
+  parent: "bottom_panel"
+  layer: "graphics"
+  inherit_alpha: true
+  alpha: 0.8
+}
+nodes {
+  scale {
+    x: 0.45
+    y: 0.45
+  }
+  size {
+    x: 160.0
+    y: 40.0
+  }
+  color {
+    x: 0.95
+    y: 0.97
+  }
+  type: TYPE_TEXT
+  text: "CANCEL"
+  font: "ui"
+  id: "cancel_label"
+  parent: "cancel_btn"
+  layer: "text"
+  inherit_alpha: true
+  shadow_alpha: 0.0
+}
+nodes {
+  position {
+    x: 400.0
+    y: 56.0
+  }
+  size {
+    x: 120.0
+    y: 34.0
+  }
+  color {
+    x: 0.18
+    y: 0.18
+    z: 0.2
+  }
+  type: TYPE_BOX
+  texture: "druid/rect_round2_width2"
+  id: "invite_btn"
+  parent: "bottom_panel"
+  layer: "graphics"
+  inherit_alpha: true
+  slice9 {
+    x: 4.0
+    y: 4.0
+    z: 4.0
+    w: 4.0
+  }
+  alpha: 0.9
+}
+nodes {
+  scale {
+    x: 0.48
+    y: 0.48
+  }
+  size {
+    x: 260.0
+    y: 36.0
+  }
+  color {
+    x: 0.95
+    y: 0.97
+  }
+  type: TYPE_TEXT
+  text: "INVITE +1"
+  font: "ui"
+  id: "invite_label"
+  parent: "invite_btn"
+  layer: "text"
+  inherit_alpha: true
+  shadow_alpha: 0.0
+}
+nodes {
+  position {
+    x: 118.0
+    y: 56.0
+  }
+  size {
+    x: 50.0
+    y: 34.0
+  }
+  color {
+    x: 0.23
+    y: 0.25
+    z: 0.3
+  }
+  type: TYPE_BOX
+  texture: "druid/rect_round2_width2"
+  id: "time_1x_btn"
+  parent: "bottom_panel"
+  layer: "graphics"
+  inherit_alpha: true
+  slice9 {
+    x: 4.0
+    y: 4.0
+    z: 4.0
+    w: 4.0
+  }
+  alpha: 0.9
+}
+nodes {
+  scale {
+    x: 0.42
+    y: 0.42
+  }
+  size {
+    x: 120.0
+    y: 36.0
+  }
+  color {
+    x: 0.95
+    y: 0.97
+  }
+  type: TYPE_TEXT
+  text: "1X"
+  font: "ui"
+  id: "time_1x_label"
+  parent: "time_1x_btn"
+  layer: "text"
+  inherit_alpha: true
+  shadow_alpha: 0.0
+}
+nodes {
+  position {
+    x: 174.0
+    y: 56.0
+  }
+  size {
+    x: 50.0
+    y: 34.0
+  }
+  color {
+    x: 0.23
+    y: 0.25
+    z: 0.3
+  }
+  type: TYPE_BOX
+  texture: "druid/rect_round2_width2"
+  id: "time_4x_btn"
+  parent: "bottom_panel"
+  layer: "graphics"
+  inherit_alpha: true
+  slice9 {
+    x: 4.0
+    y: 4.0
+    z: 4.0
+    w: 4.0
+  }
+  alpha: 0.9
+}
+nodes {
+  scale {
+    x: 0.42
+    y: 0.42
+  }
+  size {
+    x: 120.0
+    y: 36.0
+  }
+  color {
+    x: 0.95
+    y: 0.97
+  }
+  type: TYPE_TEXT
+  text: "4X"
+  font: "ui"
+  id: "time_4x_label"
+  parent: "time_4x_btn"
+  layer: "text"
+  inherit_alpha: true
+  shadow_alpha: 0.0
+}
+nodes {
+  position {
+    x: 301.0
+    y: 56.0
+  }
+  size {
+    x: 56.0
+    y: 34.0
+  }
+  color {
+    x: 0.23
+    y: 0.25
+    z: 0.3
+  }
+  type: TYPE_BOX
+  texture: "druid/rect_round2_width2"
+  id: "repair_btn"
+  parent: "bottom_panel"
+  layer: "graphics"
+  inherit_alpha: true
+  slice9 {
+    x: 4.0
+    y: 4.0
+    z: 4.0
+    w: 4.0
+  }
+  alpha: 0.9
+}
+nodes {
+  scale {
+    x: 0.34
+    y: 0.34
+  }
+  size {
+    x: 180.0
+    y: 36.0
+  }
+  color {
+    x: 0.95
+    y: 0.97
+  }
+  type: TYPE_TEXT
+  text: "FIX"
+  font: "ui"
+  id: "repair_label"
+  parent: "repair_btn"
+  layer: "text"
+  inherit_alpha: true
+  shadow_alpha: 0.0
+}
+nodes {
+  position {
+    x: 400.0
+    y: 98.0
+  }
+  size {
+    x: 110.0
+    y: 36.0
+  }
+  color {
+    x: 0.23
+    y: 0.25
+    z: 0.3
+  }
+  type: TYPE_BOX
+  texture: "druid/pixel"
+  id: "trade_btn"
+  parent: "bottom_panel"
+  layer: "graphics"
+  inherit_alpha: true
+  alpha: 0.8
+}
+nodes {
+  scale {
+    x: 0.45
+    y: 0.45
+  }
+  size {
+    x: 170.0
+    y: 40.0
+  }
+  color {
+    x: 0.95
+    y: 0.97
+  }
+  type: TYPE_TEXT
+  text: "TRADE"
+  font: "ui"
+  id: "trade_label"
+  parent: "trade_btn"
+  layer: "text"
+  inherit_alpha: true
+  shadow_alpha: 0.0
+}
+nodes {
+  position {
+    x: -480.0
+    y: 320.0
+  }
+  size {
+    x: 200.0
+    y: 100.0
+  }
+  type: TYPE_BOX
+  id: "nw"
+  adjust_mode: ADJUST_MODE_STRETCH
+  parent: "root"
+  layer: "graphics"
+  inherit_alpha: true
+  size_mode: SIZE_MODE_AUTO
+  visible: false
+}
+nodes {
+  position {
+    x: 119.0
+    y: -71.0
+  }
+  scale {
+    x: 0.7
+    y: 0.7
+  }
+  size {
+    x: 320.0
+    y: 176.0
+  }
+  type: TYPE_BOX
+  id: "stats"
+  parent: "nw"
+  layer: "graphics"
+  inherit_alpha: true
+  size_mode: SIZE_MODE_AUTO
+  visible: false
+}
+nodes {
+  position {
+    y: 10.0
+  }
+  size {
+    x: 320.0
+    y: 160.0
+  }
+  color {
+    x: 0.101960786
+    y: 0.101960786
+    z: 0.101960786
+  }
+  type: TYPE_BOX
+  id: "bg"
+  parent: "stats"
+  layer: "graphics"
+  inherit_alpha: true
+  alpha: 0.5
+  size_mode: SIZE_MODE_AUTO
+}
+nodes {
+  position {
+    x: -63.0
+    y: 77.0
+  }
+  size {
+    x: 184.0
+    y: 16.0
+  }
+  color {
+    x: 0.18
+    y: 0.2
+    z: 0.24
+  }
+  type: TYPE_BOX
+  texture: "druid/rect_round2_width2"
+  id: "stability_bg"
+  parent: "stats"
+  layer: "graphics"
+  slice9 {
+    x: 4.0
+    y: 4.0
+    z: 4.0
+    w: 4.0
+  }
+}
+nodes {
+  position {
+    x: -90.0
+  }
+  size {
+    x: 176.0
+    y: 10.0
+  }
+  color {
+    x: 0.71
+    y: 0.83
+    z: 0.98
+  }
+  type: TYPE_BOX
+  texture: "druid/pixel"
+  id: "stability_fill"
+  pivot: PIVOT_W
+  parent: "stability_bg"
+  layer: "graphics"
+  inherit_alpha: true
+  slice9 {
+    x: 4.0
+    y: 4.0
+    z: 4.0
+    w: 4.0
+  }
+}
+nodes {
+  position {
+    x: -63.0
+    y: 55.0
+  }
+  size {
+    x: 184.0
+    y: 16.0
+  }
+  color {
+    x: 0.18
+    y: 0.2
+    z: 0.24
+  }
+  type: TYPE_BOX
+  texture: "druid/rect_round2_width2"
+  id: "power_bg"
+  parent: "stats"
+  layer: "graphics"
+  slice9 {
+    x: 4.0
+    y: 4.0
+    z: 4.0
+    w: 4.0
+  }
+}
+nodes {
+  position {
+    x: -90.0
+  }
+  size {
+    x: 176.0
+    y: 10.0
+  }
+  color {
+    x: 0.95
+    y: 0.84
+    z: 0.36
+  }
+  type: TYPE_BOX
+  texture: "druid/pixel"
+  id: "power_fill"
+  pivot: PIVOT_W
+  parent: "power_bg"
+  layer: "graphics"
+  inherit_alpha: true
+  slice9 {
+    x: 4.0
+    y: 4.0
+    z: 4.0
+    w: 4.0
+  }
+}
+nodes {
+  position {
+    x: -63.0
+    y: 33.0
+  }
+  size {
+    x: 184.0
+    y: 16.0
+  }
+  color {
+    x: 0.18
+    y: 0.2
+    z: 0.24
+  }
+  type: TYPE_BOX
+  texture: "druid/rect_round2_width2"
+  id: "oxygen_bg"
+  parent: "stats"
+  layer: "graphics"
+  slice9 {
+    x: 4.0
+    y: 4.0
+    z: 4.0
+    w: 4.0
+  }
+}
+nodes {
+  position {
+    x: -90.0
+  }
+  size {
+    x: 176.0
+    y: 10.0
+  }
+  color {
+    x: 0.38
+    y: 0.87
+    z: 0.98
+  }
+  type: TYPE_BOX
+  texture: "druid/pixel"
+  id: "oxygen_fill"
+  pivot: PIVOT_W
+  parent: "oxygen_bg"
+  layer: "graphics"
+  inherit_alpha: true
+  slice9 {
+    x: 4.0
+    y: 4.0
+    z: 4.0
+    w: 4.0
+  }
+}
+nodes {
+  position {
+    x: -63.0
+    y: 11.0
+  }
+  size {
+    x: 184.0
+    y: 16.0
+  }
+  color {
+    x: 0.18
+    y: 0.2
+    z: 0.24
+  }
+  type: TYPE_BOX
+  texture: "druid/rect_round2_width2"
+  id: "food_bg"
+  parent: "stats"
+  layer: "graphics"
+  slice9 {
+    x: 4.0
+    y: 4.0
+    z: 4.0
+    w: 4.0
+  }
+}
+nodes {
+  position {
+    x: -90.0
+  }
+  size {
+    x: 176.0
+    y: 10.0
+  }
+  color {
+    x: 0.56
+    y: 0.86
+    z: 0.38
+  }
+  type: TYPE_BOX
+  texture: "druid/pixel"
+  id: "food_fill"
+  pivot: PIVOT_W
+  parent: "food_bg"
+  layer: "graphics"
+  inherit_alpha: true
+  slice9 {
+    x: 4.0
+    y: 4.0
+    z: 4.0
+    w: 4.0
+  }
+}
+nodes {
+  position {
+    x: -63.0
+    y: -11.0
+  }
+  size {
+    x: 184.0
+    y: 16.0
+  }
+  color {
+    x: 0.18
+    y: 0.2
+    z: 0.24
+  }
+  type: TYPE_BOX
+  texture: "druid/rect_round2_width2"
+  id: "waste_bg"
+  parent: "stats"
+  layer: "graphics"
+  slice9 {
+    x: 4.0
+    y: 4.0
+    z: 4.0
+    w: 4.0
+  }
+}
+nodes {
+  position {
+    x: -90.0
+  }
+  size {
+    x: 176.0
+    y: 10.0
+  }
+  color {
+    x: 0.91
+    y: 0.52
+    z: 0.26
+  }
+  type: TYPE_BOX
+  texture: "druid/pixel"
+  id: "waste_fill"
+  pivot: PIVOT_W
+  parent: "waste_bg"
+  layer: "graphics"
+  inherit_alpha: true
+  slice9 {
+    x: 4.0
+    y: 4.0
+    z: 4.0
+    w: 4.0
+  }
+}
+nodes {
+  position {
+    x: -63.0
+    y: -33.0
+  }
+  size {
+    x: 184.0
+    y: 16.0
+  }
+  color {
+    x: 0.18
+    y: 0.2
+    z: 0.24
+  }
+  type: TYPE_BOX
+  texture: "druid/rect_round2_width2"
+  id: "minerals_bg"
+  parent: "stats"
+  layer: "graphics"
+  slice9 {
+    x: 4.0
+    y: 4.0
+    z: 4.0
+    w: 4.0
+  }
+}
+nodes {
+  position {
+    x: -90.0
+  }
+  size {
+    x: 176.0
+    y: 10.0
+  }
+  color {
+    x: 0.74
+    y: 0.74
+    z: 0.68
+  }
+  type: TYPE_BOX
+  texture: "druid/pixel"
+  id: "minerals_fill"
+  pivot: PIVOT_W
+  parent: "minerals_bg"
+  layer: "graphics"
+  inherit_alpha: true
+  slice9 {
+    x: 4.0
+    y: 4.0
+    z: 4.0
+    w: 4.0
+  }
+}
+nodes {
+  position {
+    x: -63.0
+    y: -55.0
+  }
+  size {
+    x: 184.0
+    y: 16.0
+  }
+  color {
+    x: 0.18
+    y: 0.2
+    z: 0.24
+  }
+  type: TYPE_BOX
+  texture: "druid/rect_round2_width2"
+  id: "intel_bg"
+  parent: "stats"
+  layer: "graphics"
+  slice9 {
+    x: 4.0
+    y: 4.0
+    z: 4.0
+    w: 4.0
+  }
+}
+nodes {
+  position {
+    x: -90.0
+  }
+  size {
+    x: 176.0
+    y: 10.0
+  }
+  color {
+    x: 0.7019608
+    y: 0.9019608
+    z: 0.7019608
+  }
+  type: TYPE_BOX
+  texture: "druid/pixel"
+  id: "intel_fill"
+  pivot: PIVOT_W
+  parent: "intel_bg"
+  layer: "graphics"
+  inherit_alpha: true
+  slice9 {
+    x: 4.0
+    y: 4.0
+    z: 4.0
+    w: 4.0
+  }
+}
+nodes {
+  position {
+    x: 32.0
+    y: 77.0
+  }
+  scale {
+    x: 0.5
+    y: 0.5
+  }
+  size {
+    x: 240.0
+    y: 28.0
+  }
+  color {
+    x: 0.93
+    y: 0.95
+    z: 0.98
+  }
+  type: TYPE_TEXT
+  text: "Stability"
+  font: "ui"
+  id: "stability_label"
+  pivot: PIVOT_W
+  parent: "stats"
+  layer: "text"
+  shadow_alpha: 0.0
+}
+nodes {
+  position {
+    x: 32.0
+    y: 55.0
+  }
+  scale {
+    x: 0.5
+    y: 0.5
+  }
+  size {
+    x: 240.0
+    y: 28.0
+  }
+  color {
+    x: 0.93
+    y: 0.95
+    z: 0.98
+  }
+  type: TYPE_TEXT
+  text: "Power"
+  font: "ui"
+  id: "power_label"
+  pivot: PIVOT_W
+  parent: "stats"
+  layer: "text"
+  shadow_alpha: 0.0
+}
+nodes {
+  position {
+    x: 32.0
+    y: 33.0
+  }
+  scale {
+    x: 0.5
+    y: 0.5
+  }
+  size {
+    x: 240.0
+    y: 28.0
+  }
+  color {
+    x: 0.93
+    y: 0.95
+    z: 0.98
+  }
+  type: TYPE_TEXT
+  text: "Oxygen"
+  font: "ui"
+  id: "oxygen_label"
+  pivot: PIVOT_W
+  parent: "stats"
+  layer: "text"
+  shadow_alpha: 0.0
+}
+nodes {
+  position {
+    x: 32.0
+    y: 11.0
+  }
+  scale {
+    x: 0.5
+    y: 0.5
+  }
+  size {
+    x: 240.0
+    y: 28.0
+  }
+  color {
+    x: 0.93
+    y: 0.95
+    z: 0.98
+  }
+  type: TYPE_TEXT
+  text: "Food"
+  font: "ui"
+  id: "food_label"
+  pivot: PIVOT_W
+  parent: "stats"
+  layer: "text"
+  shadow_alpha: 0.0
+}
+nodes {
+  position {
+    x: 32.0
+    y: -11.0
+  }
+  scale {
+    x: 0.5
+    y: 0.5
+  }
+  size {
+    x: 240.0
+    y: 28.0
+  }
+  color {
+    x: 0.93
+    y: 0.95
+    z: 0.98
+  }
+  type: TYPE_TEXT
+  text: "Waste"
+  font: "ui"
+  id: "waste_label"
+  pivot: PIVOT_W
+  parent: "stats"
+  layer: "text"
+  shadow_alpha: 0.0
+}
+nodes {
+  position {
+    x: 32.0
+    y: -33.0
+  }
+  scale {
+    x: 0.5
+    y: 0.5
+  }
+  size {
+    x: 240.0
+    y: 28.0
+  }
+  color {
+    x: 0.93
+    y: 0.95
+    z: 0.98
+  }
+  type: TYPE_TEXT
+  text: "Minerals"
+  font: "ui"
+  id: "minerals_label"
+  pivot: PIVOT_W
+  parent: "stats"
+  layer: "text"
+  shadow_alpha: 0.0
+}
+nodes {
+  position {
+    x: 32.0
+    y: -55.0
+  }
+  scale {
+    x: 0.5
+    y: 0.5
+  }
+  size {
+    x: 240.0
+    y: 28.0
+  }
+  color {
+    x: 0.93
+    y: 0.95
+    z: 0.98
+  }
+  type: TYPE_TEXT
+  text: "Intel"
+  font: "ui"
+  id: "intel_label"
+  pivot: PIVOT_W
+  parent: "stats"
+  layer: "text"
+  shadow_alpha: 0.0
+}
+nodes {
+  position {
+    x: -155.0
+    y: -80.0
+  }
+  scale {
+    x: 0.5
+    y: 0.5
+  }
+  size {
+    x: 620.0
+    y: 120.0
+  }
+  color {
+    x: 0.92
+    y: 0.94
+    z: 0.98
+  }
+  type: TYPE_TEXT
+  text: "Day 1"
+  font: "ui"
+  id: "stats_text"
+  pivot: PIVOT_NW
+  parent: "stats"
+  layer: "text"
+  inherit_alpha: true
+  shadow_alpha: 0.0
+}
+nodes {
+  position {
+    x: 480.0
+    y: 320.0
+  }
+  size {
+    x: 200.0
+    y: 100.0
+  }
+  type: TYPE_BOX
+  id: "ne"
+  adjust_mode: ADJUST_MODE_STRETCH
+  parent: "root"
+  inherit_alpha: true
+  size_mode: SIZE_MODE_AUTO
+  visible: false
+}
+nodes {
+  position {
+    x: -95.0
+    y: -32.0
+  }
+  scale {
+    x: 0.5
+    y: 0.5
+  }
+  size {
+    x: 900.0
+    y: 30.0
+  }
+  type: TYPE_TEXT
+  text: "Status"
+  font: "ui"
+  id: "status_text"
+  pivot: PIVOT_NE
+  parent: "ne"
+  layer: "text"
+  inherit_alpha: true
+  shadow_alpha: 0.0
+}
+nodes {
+  position {
+    x: -95.0
+    y: -19.0
+  }
+  scale {
+    x: 0.5
+    y: 0.5
+  }
+  size {
+    x: 900.0
+    y: 30.0
+  }
+  color {
+    z: 0.0
+  }
+  type: TYPE_TEXT
+  text: "Mission"
+  font: "ui"
+  id: "mission_text"
+  pivot: PIVOT_E
+  parent: "ne"
+  layer: "text"
+  inherit_alpha: true
+  shadow_alpha: 0.0
+}
+nodes {
+  position {
+    x: -49.0
+    y: -28.0
+  }
+  size {
+    x: 80.0
+    y: 34.0
+  }
+  color {
+    x: 0.23
+    y: 0.25
+    z: 0.3
+  }
+  type: TYPE_BOX
+  texture: "druid/rect_round2_width2"
+  id: "options_btn"
+  parent: "ne"
+  layer: "graphics"
+  inherit_alpha: true
+  slice9 {
+    x: 4.0
+    y: 4.0
+    z: 4.0
+    w: 4.0
+  }
+  alpha: 0.9
+}
+nodes {
+  scale {
+    x: 0.44
+    y: 0.44
+  }
+  size {
+    x: 160.0
+    y: 36.0
+  }
+  color {
+    x: 0.95
+    y: 0.97
+  }
+  type: TYPE_TEXT
+  text: "OPTIONS"
+  font: "ui"
+  id: "options_label"
+  parent: "options_btn"
+  layer: "text"
+  inherit_alpha: true
+  shadow_alpha: 0.0
+}
+nodes {
+  position {
+    x: -144.0
+    y: -172.0
+  }
+  size {
+    x: 270.0
+    y: 228.0
+  }
+  color {
+    x: 0.08
+    y: 0.1
+    z: 0.13
+  }
+  type: TYPE_BOX
+  texture: "druid/pixel"
+  id: "options_popup"
+  parent: "ne"
+  layer: "graphics"
+  inherit_alpha: true
+  alpha: 0.96
+  visible: false
+}
+nodes {
+  size {
+    x: 250.0
+    y: 200.0
+  }
+  color {
+    x: 0.0
+    y: 0.0
+    z: 0.0
+  }
+  type: TYPE_BOX
+  id: "bg_options"
+  parent: "options_popup"
+  layer: "graphics"
+  inherit_alpha: true
+  alpha: 0.7
+  size_mode: SIZE_MODE_AUTO
+}
+nodes {
+  position {
+    x: -116.0
+    y: 86.0
+  }
+  scale {
+    x: 0.5
+    y: 0.5
+  }
+  size {
+    x: 220.0
+    y: 36.0
+  }
+  color {
+    x: 0.97
+    y: 0.97
+    z: 0.98
+  }
+  type: TYPE_TEXT
+  text: "Options"
+  font: "ui"
+  id: "options_title"
+  pivot: PIVOT_W
+  parent: "options_popup"
+  layer: "text"
+  inherit_alpha: true
+  shadow_alpha: 0.0
+}
+nodes {
+  position {
+    x: 95.0
+    y: 86.0
+  }
+  size {
+    x: 40.0
+    y: 20.0
+  }
+  color {
+    x: 0.29
+    y: 0.31
+    z: 0.36
+  }
+  type: TYPE_BOX
+  texture: "druid/rect_round2_width2"
+  id: "options_close_btn"
+  parent: "options_popup"
+  layer: "graphics"
+  inherit_alpha: true
+  slice9 {
+    x: 4.0
+    y: 4.0
+    z: 4.0
+    w: 4.0
+  }
+}
+nodes {
+  scale {
+    x: 0.46
+    y: 0.46
+  }
+  size {
+    x: 120.0
+    y: 36.0
+  }
+  color {
+    x: 0.95
+    y: 0.97
+  }
+  type: TYPE_TEXT
+  text: "X"
+  font: "ui"
+  id: "options_close_label"
+  parent: "options_close_btn"
+  layer: "text"
+  inherit_alpha: true
+  shadow_alpha: 0.0
+}
+nodes {
+  position {
+    y: 54.0
+  }
+  size {
+    x: 230.0
+    y: 38.0
+  }
+  color {
+    x: 0.24
+    y: 0.28
+    z: 0.35
+  }
+  type: TYPE_BOX
+  texture: "druid/rect_round2_width2"
+  id: "options_shadow_btn"
+  parent: "options_popup"
+  layer: "graphics"
+  inherit_alpha: true
+  slice9 {
+    x: 4.0
+    y: 4.0
+    z: 4.0
+    w: 4.0
+  }
+}
+nodes {
+  scale {
+    x: 0.42
+    y: 0.42
+  }
+  size {
+    x: 420.0
+    y: 36.0
+  }
+  color {
+    x: 0.95
+    y: 0.97
+  }
+  type: TYPE_TEXT
+  text: "Shadows: ON"
+  font: "ui"
+  id: "options_shadow_label"
+  parent: "options_shadow_btn"
+  layer: "text"
+  inherit_alpha: true
+  shadow_alpha: 0.0
+}
+nodes {
+  position {
+    y: 9.0
+  }
+  size {
+    x: 230.0
+    y: 38.0
+  }
+  color {
+    x: 0.24
+    y: 0.28
+    z: 0.35
+  }
+  type: TYPE_BOX
+  texture: "druid/rect_round2_width2"
+  id: "options_fxaa_btn"
+  parent: "options_popup"
+  layer: "graphics"
+  inherit_alpha: true
+  slice9 {
+    x: 4.0
+    y: 4.0
+    z: 4.0
+    w: 4.0
+  }
+}
+nodes {
+  scale {
+    x: 0.42
+    y: 0.42
+  }
+  size {
+    x: 420.0
+    y: 36.0
+  }
+  color {
+    x: 0.95
+    y: 0.97
+  }
+  type: TYPE_TEXT
+  text: "FXAA: OFF"
+  font: "ui"
+  id: "options_fxaa_label"
+  parent: "options_fxaa_btn"
+  layer: "text"
+  inherit_alpha: true
+  shadow_alpha: 0.0
+}
+nodes {
+  position {
+    y: -35.0
+  }
+  size {
+    x: 230.0
+    y: 38.0
+  }
+  color {
+    x: 0.24
+    y: 0.28
+    z: 0.35
+  }
+  type: TYPE_BOX
+  texture: "druid/rect_round2_width2"
+  id: "options_music_btn"
+  parent: "options_popup"
+  layer: "graphics"
+  inherit_alpha: true
+  slice9 {
+    x: 4.0
+    y: 4.0
+    z: 4.0
+    w: 4.0
+  }
+}
+nodes {
+  scale {
+    x: 0.42
+    y: 0.42
+  }
+  size {
+    x: 420.0
+    y: 36.0
+  }
+  color {
+    x: 0.95
+    y: 0.97
+  }
+  type: TYPE_TEXT
+  text: "Music: ON"
+  font: "ui"
+  id: "options_music_label"
+  parent: "options_music_btn"
+  layer: "text"
+  inherit_alpha: true
+  shadow_alpha: 0.0
+}
+nodes {
+  position {
+    y: -79.0
+  }
+  size {
+    x: 230.0
+    y: 38.0
+  }
+  color {
+    x: 0.32
+    y: 0.21
+    z: 0.2
+  }
+  type: TYPE_BOX
+  texture: "druid/rect_round2_width2"
+  id: "options_restart_btn"
+  parent: "options_popup"
+  layer: "graphics"
+  inherit_alpha: true
+  slice9 {
+    x: 4.0
+    y: 4.0
+    z: 4.0
+    w: 4.0
+  }
+}
+nodes {
+  scale {
+    x: 0.42
+    y: 0.42
+  }
+  size {
+    x: 420.0
+    y: 36.0
+  }
+  color {
+    x: 0.99
+    y: 0.95
+    z: 0.92
+  }
+  type: TYPE_TEXT
+  text: "Restart Run"
+  font: "ui"
+  id: "options_restart_label"
+  parent: "options_restart_btn"
+  layer: "text"
+  inherit_alpha: true
+  shadow_alpha: 0.0
+}
+nodes {
+  size {
+    x: 430.0
+    y: 240.0
+  }
+  color {
+    x: 0.09
+    y: 0.11
+    z: 0.15
+  }
+  type: TYPE_BOX
+  texture: "druid/rect_round2_width2"
+  id: "event_popup"
+  parent: "root"
+  layer: "graphics"
+  inherit_alpha: true
+  slice9 {
+    x: 4.0
+    y: 4.0
+    z: 4.0
+    w: 4.0
+  }
+  alpha: 0.95
+  visible: false
+}
+nodes {
+  size {
+    x: 360.0
+    y: 200.0
+  }
+  color {
+    x: 0.0
+    y: 0.0
+    z: 0.0
+  }
+  type: TYPE_BOX
+  id: "bg_event"
+  parent: "event_popup"
+  layer: "graphics"
+  inherit_alpha: true
+  alpha: 0.8
+  size_mode: SIZE_MODE_AUTO
+}
+nodes {
+  position {
+    y: 79.0
+  }
+  scale {
+    x: 0.72
+    y: 0.72
+  }
+  size {
+    x: 470.0
+    y: 44.0
+  }
+  color {
+    x: 0.98
+    y: 0.94
+    z: 0.84
+  }
+  type: TYPE_TEXT
+  text: "Event"
+  font: "ui"
+  id: "event_title"
+  parent: "event_popup"
+  layer: "text"
+  inherit_alpha: true
+  shadow_alpha: 0.0
+}
+nodes {
+  position {
+    y: 30.0
+  }
+  scale {
+    x: 0.52
+    y: 0.52
+  }
+  size {
+    x: 680.0
+    y: 120.0
+  }
+  color {
+    x: 0.92
+    y: 0.94
+    z: 0.97
+  }
+  type: TYPE_TEXT
+  text: "Event body"
+  font: "ui"
+  id: "event_body"
+  line_break: true
+  parent: "event_popup"
+  layer: "text"
+  inherit_alpha: true
+  shadow_alpha: 0.0
+}
+nodes {
+  position {
+    y: -25.0
+  }
+  size {
+    x: 320.0
+    y: 42.0
+  }
+  color {
+    x: 0.29
+    y: 0.34
+    z: 0.42
+  }
+  type: TYPE_BOX
+  texture: "druid/rect_round2_width2"
+  id: "event_option_a_btn"
+  parent: "event_popup"
+  layer: "graphics"
+  inherit_alpha: true
+  slice9 {
+    x: 4.0
+    y: 4.0
+    z: 4.0
+    w: 4.0
+  }
+}
+nodes {
+  scale {
+    x: 0.46
+    y: 0.46
+  }
+  size {
+    x: 620.0
+    y: 36.0
+  }
+  color {
+    x: 0.96
+    y: 0.98
+    z: 0.99
+  }
+  type: TYPE_TEXT
+  text: "Option A"
+  font: "ui"
+  id: "event_option_a_label"
+  parent: "event_option_a_btn"
+  layer: "text"
+  inherit_alpha: true
+  shadow_alpha: 0.0
+}
+nodes {
+  position {
+    y: -71.0
+  }
+  size {
+    x: 320.0
+    y: 42.0
+  }
+  color {
+    x: 0.25
+    y: 0.28
+    z: 0.34
+  }
+  type: TYPE_BOX
+  texture: "druid/rect_round2_width2"
+  id: "event_option_b_btn"
+  parent: "event_popup"
+  layer: "graphics"
+  inherit_alpha: true
+  slice9 {
+    x: 4.0
+    y: 4.0
+    z: 4.0
+    w: 4.0
+  }
+}
+nodes {
+  scale {
+    x: 0.46
+    y: 0.46
+  }
+  size {
+    x: 620.0
+    y: 36.0
+  }
+  color {
+    x: 0.96
+    y: 0.98
+    z: 0.99
+  }
+  type: TYPE_TEXT
+  text: "Option B"
+  font: "ui"
+  id: "event_option_b_label"
+  parent: "event_option_b_btn"
+  layer: "text"
+  inherit_alpha: true
+  shadow_alpha: 0.0
+}
+nodes {
+  size {
+    x: 420.0
+    y: 220.0
+  }
+  color {
+    x: 0.08
+    y: 0.09
+    z: 0.12
+  }
+  type: TYPE_BOX
+  texture: "druid/pixel"
+  id: "game_over_panel"
+  parent: "root"
+  layer: "graphics"
+  inherit_alpha: true
+  slice9 {
+    x: 4.0
+    y: 4.0
+    z: 4.0
+    w: 4.0
+  }
+  visible: false
+}
+nodes {
+  size {
+    x: 360.0
+    y: 200.0
+  }
+  color {
+    x: 0.0
+    y: 0.0
+    z: 0.0
+  }
+  type: TYPE_BOX
+  id: "bg_popup"
+  parent: "game_over_panel"
+  layer: "graphics"
+  inherit_alpha: true
+  alpha: 0.8
+  size_mode: SIZE_MODE_AUTO
+}
+nodes {
+  position {
+    y: 68.0
+  }
+  scale {
+    x: 0.82
+    y: 0.82
+  }
+  size {
+    x: 360.0
+    y: 48.0
+  }
+  color {
+    x: 0.98
+    y: 0.94
+    z: 0.82
+  }
+  type: TYPE_TEXT
+  text: "BASE LOST"
+  font: "ui"
+  id: "game_over_title"
+  parent: "game_over_panel"
+  layer: "text"
+  inherit_alpha: true
+  shadow_alpha: 0.0
+}
+nodes {
+  position {
+    y: 16.0
+  }
+  scale {
+    x: 0.56
+    y: 0.56
+  }
+  size {
+    x: 480.0
+    y: 120.0
+  }
+  color {
+    x: 0.94
+    y: 0.96
+  }
+  type: TYPE_TEXT
+  text: "Summary"
+  font: "ui"
+  id: "game_over_body"
+  parent: "game_over_panel"
+  layer: "text"
+  inherit_alpha: true
+  shadow_alpha: 0.0
+}
+nodes {
+  position {
+    y: -68.0
+  }
+  size {
+    x: 180.0
+    y: 42.0
+  }
+  color {
+    x: 0.27
+    y: 0.35
+    z: 0.42
+  }
+  type: TYPE_BOX
+  texture: "druid/rect_round2_width2"
+  id: "restart_btn"
+  parent: "game_over_panel"
+  layer: "graphics"
+  inherit_alpha: true
+  slice9 {
+    x: 4.0
+    y: 4.0
+    z: 4.0
+    w: 4.0
+  }
+}
+nodes {
+  scale {
+    x: 0.42
+    y: 0.42
+  }
+  size {
+    x: 280.0
+    y: 42.0
+  }
+  color {
+    x: 0.97
+    y: 0.98
+  }
+  type: TYPE_TEXT
+  text: "RESTART"
+  font: "ui"
+  id: "restart_label"
+  parent: "restart_btn"
+  layer: "text"
+  inherit_alpha: true
+  shadow_alpha: 0.0
+}
+layers {
+  name: "graphics"
+}
+layers {
+  name: "text"
+}
+material: "/builtins/materials/gui.material"
+adjust_reference: ADJUST_REFERENCE_PARENT

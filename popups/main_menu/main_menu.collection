@@ -1,0 +1,6 @@
+name: "main_menu_collection"
+instances {
+  id: "main_menu"
+  prototype: "/popups/main_menu/main_menu.go"
+}
+scale_along_z: 0

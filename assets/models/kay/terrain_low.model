@@ -1,0 +1,11 @@
+mesh: "/assets/gltf/terrain_low.gltf"
+name: "terrain_low"
+create_go_bones: false
+materials {
+  name: "spacebits_texture"
+  material: "/assets/materials/ground.material"
+  textures {
+    sampler: "tex0"
+    texture: "/assets/textures/ground_08_basecolor_256.png"
+  }
+}

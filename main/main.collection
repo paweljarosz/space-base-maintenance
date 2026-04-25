@@ -1,0 +1,74 @@
+name: "main"
+instances {
+  id: "controller"
+  prototype: "/main/controller.go"
+}
+instances {
+  id: "camera"
+  prototype: "/main/camera.go"
+  position {
+    x: 0.0
+    y: 15.5
+    z: 18.0
+  }
+  rotation {
+    x: -0.38268343
+    y: 0.0
+    z: 0.0
+    w: 0.9238795
+  }
+}
+instances {
+  id: "background_ground"
+  prototype: "/main/background_ground.go"
+  scale3 {
+    x: 2.6
+    y: 2.6
+    z: 2.6
+  }
+}
+instances {
+  id: "sun"
+  prototype: "/main/sun.go"
+}
+instances {
+  id: "postfx_quad"
+  prototype: "/postfx/postfx_quad.go"
+}
+instances {
+  id: "logistics"
+  prototype: "/main/scenery/logistics.go"
+  position {
+    x: 0.0
+    y: 0.001
+    z: 0.0
+  }
+}
+instances {
+  id: "command_bulb_1"
+  prototype: "/main/effects/bulb_half.go"
+  position {
+    x: -1.0
+    y: 1.35
+    z: -1.0
+  }
+}
+instances {
+  id: "command_bulb_2"
+  prototype: "/main/effects/bulb_half.go"
+  position {
+    x: -0.32
+    y: 1.35
+    z: 1.9
+  }
+}
+instances {
+  id: "command_bulb_3"
+  prototype: "/main/effects/bulb_half.go"
+  position {
+    x: -0.35
+    y: 3.2
+    z: -1.32
+  }
+}
+scale_along_z: 0

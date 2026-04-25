@@ -1,0 +1,12 @@
+local STOP_DELAY = 0.28
+local DELETE_DELAY = 5.4
+
+function init(self)
+	particlefx.play("#smoke")
+	timer.delay(STOP_DELAY, false, function()
+		particlefx.stop("#smoke")
+	end)
+	timer.delay(DELETE_DELAY, false, function()
+		go.delete()
+	end)
+end

@@ -1,0 +1,74 @@
+go.property("preview", false)
+go.property("turbine_model", hash("turbine"))
+go.property("preferred_clip", hash(""))
+
+local messages = require("main.app.messages")
+
+local MSG_SET_WIND_ACTIVE = messages.SET_WIND_ACTIVE
+local EMPTY_HASH = hash("")
+local DEFAULT_CLIPS = {
+	hash("rotate"),
+	hash("Rotation"),
+	hash("anim_0"),
+	hash("Animation"),
+	hash("Action"),
+}
+
+local function model_url(self)
+	return msg.url(nil, go.get_id(), self.turbine_model)
+end
+
+local function try_play_clip(self, clip)
+	local ok = pcall(model.play_anim, model_url(self), clip, go.PLAYBACK_LOOP_FORWARD)
+	if ok then
+		self.active_clip = clip
+	end
+	return ok
+end
+
+local function start_spin(self)
+	--[[if self.active_clip ~= EMPTY_HASH then
+		pcall(model.play_anim, model_url(self), self.active_clip, go.PLAYBACK_LOOP_FORWARD)
+		return true
+	end
+
+	if self.preferred_clip ~= EMPTY_HASH and try_play_clip(self, self.preferred_clip) then
+		return true
+	end
+
+	for _, clip in ipairs(DEFAULT_CLIPS) do
+		if clip ~= self.preferred_clip and try_play_clip(self, clip) then
+			return true
+		end
+	end]]
+
+	return false
+end
+
+local function set_wind_active(self, active)
+	if self.preview or self.wind_active == active then
+		return
+	end
+
+	self.wind_active = active
+	if active then
+		self.has_animation = start_spin(self)
+		return
+	end
+
+	if self.has_animation then
+		pcall(model.cancel, model_url(self))
+	end
+end
+
+function init(self)
+	self.wind_active = false
+	self.has_animation = true
+	self.active_clip = EMPTY_HASH
+end
+
+function on_message(self, message_id, message, sender)
+	if message_id == MSG_SET_WIND_ACTIVE then
+		set_wind_active(self, message.active == true or message.active == 1)
+	end
+end

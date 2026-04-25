@@ -1,0 +1,11 @@
+mesh: "/assets/ground/grid10x10.dae"
+name: "background_ground"
+create_go_bones: false
+materials {
+  name: "bg"
+  material: "/assets/materials/ground.material"
+  textures {
+    sampler: "tex0"
+    texture: "/assets/textures/ground_08_basecolor_256.png"
+  }
+}

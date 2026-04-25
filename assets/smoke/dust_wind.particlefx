@@ -1,0 +1,202 @@
+emitters {
+  mode: PLAY_MODE_LOOP
+  space: EMISSION_SPACE_WORLD
+  position {
+    x: 124.0
+    y: 3.0
+  }
+  rotation {
+    z: 0.70710677
+    w: 0.70710677
+  }
+  tile_source: "/assets/smoke/smoke.atlas"
+  animation: "smoke"
+  material: "/assets/materials/billboard.material"
+  max_particle_count: 512
+  type: EMITTER_TYPE_BOX
+  properties {
+    key: EMITTER_KEY_SPAWN_RATE
+    points {
+      y: 300.0
+    }
+    spread: 60.0
+  }
+  properties {
+    key: EMITTER_KEY_SIZE_X
+    points {
+      y: 10.0
+    }
+    spread: 5.0
+  }
+  properties {
+    key: EMITTER_KEY_SIZE_Y
+    points {
+      y: 80.0
+    }
+    spread: 10.0
+  }
+  properties {
+    key: EMITTER_KEY_SIZE_Z
+    points {
+      y: 80.0
+    }
+    spread: 10.0
+  }
+  properties {
+    key: EMITTER_KEY_PARTICLE_LIFE_TIME
+    points {
+      y: 8.0
+    }
+    spread: 2.0
+  }
+  properties {
+    key: EMITTER_KEY_PARTICLE_SPEED
+    points {
+      y: 50.0
+    }
+    spread: 10.0
+  }
+  properties {
+    key: EMITTER_KEY_PARTICLE_SIZE
+    points {
+      y: 0.2
+    }
+    spread: 0.1
+  }
+  properties {
+    key: EMITTER_KEY_PARTICLE_RED
+    points {
+      y: 0.87
+    }
+  }
+  properties {
+    key: EMITTER_KEY_PARTICLE_GREEN
+    points {
+      y: 0.78
+    }
+  }
+  properties {
+    key: EMITTER_KEY_PARTICLE_BLUE
+    points {
+      y: 0.66
+    }
+  }
+  properties {
+    key: EMITTER_KEY_PARTICLE_ALPHA
+    points {
+      y: 0.55
+    }
+  }
+  particle_properties {
+    key: PARTICLE_KEY_SCALE
+    points {
+      y: 0.18
+      t_x: 0.15454407
+      t_y: 0.9879853
+    }
+    points {
+      x: 1.0
+      y: 0.72
+      t_x: 0.90135443
+      t_y: -0.4330787
+    }
+  }
+  particle_properties {
+    key: PARTICLE_KEY_RED
+    points {
+      y: 1.0
+    }
+  }
+  particle_properties {
+    key: PARTICLE_KEY_GREEN
+    points {
+      y: 1.0
+    }
+  }
+  particle_properties {
+    key: PARTICLE_KEY_BLUE
+    points {
+      y: 1.0
+    }
+  }
+  particle_properties {
+    key: PARTICLE_KEY_ALPHA
+    points {
+      y: 0.0
+      t_x: 0.2195122
+      t_y: 0.9756098
+    }
+    points {
+      x: 0.18
+      y: 0.35
+      t_x: 0.4472136
+      t_y: 0.8944272
+    }
+    points {
+      x: 0.72
+      y: 0.22
+      t_x: 0.5348661
+      t_y: -0.8449367
+    }
+    points {
+      x: 1.0
+      y: 0.0
+    }
+  }
+  particle_properties {
+    key: PARTICLE_KEY_ANGULAR_VELOCITY
+    points {
+      y: 0.35
+    }
+  }
+  attributes {
+    name: "billboard_mode"
+    double_values {
+      v: 0.0
+    }
+  }
+}
+modifiers {
+  type: MODIFIER_TYPE_VORTEX
+  position {
+    x: 68.0
+    y: 3.0
+  }
+  rotation {
+    x: -0.70710677
+    w: 0.70710677
+  }
+  properties {
+    key: MODIFIER_KEY_MAGNITUDE
+    points {
+      y: 0.0
+    }
+    spread: 10.0
+  }
+  properties {
+    key: MODIFIER_KEY_MAX_DISTANCE
+    points {
+      y: 300.0
+    }
+  }
+}
+modifiers {
+  type: MODIFIER_TYPE_VORTEX
+  position {
+    x: 101.0
+    y: 3.0
+  }
+  properties {
+    key: MODIFIER_KEY_MAGNITUDE
+    points {
+      y: 0.0
+    }
+    spread: 5.0
+  }
+  properties {
+    key: MODIFIER_KEY_MAX_DISTANCE
+    points {
+      y: 300.0
+    }
+  }
+}

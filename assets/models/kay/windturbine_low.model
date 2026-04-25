@@ -1,0 +1,17 @@
+mesh: "/assets/gltf/windturbine_low.gltf"
+skeleton: "/assets/gltf/windturbine_low.gltf"
+animations: "/assets/gltf/windturbine_low.gltf"
+name: "windturbine_low"
+materials {
+  name: "spacebits_texture"
+  material: "/light_and_shadows/materials/model/model_local.material"
+  textures {
+    sampler: "tex0"
+    texture: "/assets/textures/spacebits_texture.png"
+  }
+  textures {
+    sampler: "tex1"
+    texture: "/assets/textures/spacebits_texture.png"
+  }
+}
+create_go_bones: false

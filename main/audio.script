@@ -1,0 +1,177 @@
+local app_log = require("main.app.log")
+local app_runtime = require("main.app.runtime")
+local messages = require("main.app.messages")
+
+local MSG_OPTIONS_SET_MUSIC = messages.OPTIONS_SET_MUSIC
+local MSG_PLAY_AUDIO = messages.PLAY_AUDIO
+
+local CUE_UI_CLICK = "ui_click"
+local CUE_UI_TOGGLE = "ui_toggle"
+local CUE_UI_BACK = "ui_back"
+local CUE_UI_CONFIRM = "ui_confirm"
+local CUE_UI_SELECT = "ui_select"
+local CUE_UI_QUESTION = "ui_question"
+local CUE_UI_ERROR = "ui_error"
+local CUE_BUILD_PLACE = "build_place"
+local CUE_REPAIR = "repair"
+local CUE_SHUTTLE_LANDING = "shuttle_landing"
+local CUE_WIND_LOOP_START = "wind_loop_start"
+local CUE_WIND_LOOP_STOP = "wind_loop_stop"
+local CUE_COLLAPSE = "collapse"
+
+local REPAIR_COMPONENTS = {
+	"#impact_metal_000",
+	"#impact_metal_001",
+}
+
+local LANDING_COMPONENTS = {
+	"#impact_metal_002",
+	"#impact_metal_003",
+	"#impact_metal_004",
+}
+
+local function pick_random_component(components)
+	if not components or #components <= 0 then
+		return nil
+	end
+	return components[math.random(1, #components)]
+end
+
+local function play_component(component_url, gain)
+	if not component_url then
+		return
+	end
+
+	if gain then
+		sound.play(component_url, { gain = gain })
+		return
+	end
+
+	sound.play(component_url)
+end
+
+local function stop_music(self)
+	if not self.music_playing then
+		return
+	end
+
+	sound.stop("#music")
+	self.music_playing = false
+end
+
+local function start_music(self)
+	if not self.music_enabled or self.music_playing then
+		return
+	end
+
+	sound.play("#music", { gain = 0.42 })
+	self.music_playing = true
+end
+
+local function set_music_enabled(self, enabled)
+	self.music_enabled = enabled and true or false
+	if self.music_enabled then
+		start_music(self)
+		return
+	end
+
+	stop_music(self)
+end
+
+local function play_repair()
+	play_component(pick_random_component(REPAIR_COMPONENTS), 0.72)
+end
+
+local function play_landing()
+	play_component(pick_random_component(LANDING_COMPONENTS), 0.88)
+end
+
+local function stop_wind_loop(self)
+	if not self.wind_loop_playing then
+		return
+	end
+
+	sound.stop("#high_wind_1")
+	self.wind_loop_playing = false
+end
+
+local function start_wind_loop(self)
+	if self.wind_loop_playing then
+		return
+	end
+
+	sound.play("#high_wind_1", { gain = 0.30 })
+	self.wind_loop_playing = true
+end
+
+local function play_cue(self, cue)
+	if cue == CUE_UI_CLICK then
+		play_component("#click_002", 0.72)
+		return
+	end
+	if cue == CUE_UI_TOGGLE then
+		play_component("#click_003", 0.68)
+		return
+	end
+	if cue == CUE_UI_BACK then
+		play_component("#back_002", 0.72)
+		return
+	end
+	if cue == CUE_UI_CONFIRM then
+		play_component("#confirmation_001", 0.82)
+		return
+	end
+	if cue == CUE_UI_SELECT then
+		play_component("#select_003", 0.82)
+		return
+	end
+	if cue == CUE_UI_QUESTION then
+		play_component("#question_003", 0.86)
+		return
+	end
+	if cue == CUE_UI_ERROR then
+		play_component("#error_002", 0.84)
+		return
+	end
+	if cue == CUE_BUILD_PLACE then
+		play_component("#drop_004", 0.86)
+		return
+	end
+	if cue == CUE_REPAIR then
+		play_repair()
+		return
+	end
+	if cue == CUE_SHUTTLE_LANDING then
+		play_landing()
+		return
+	end
+	if cue == CUE_WIND_LOOP_START then
+		start_wind_loop(self)
+		return
+	end
+	if cue == CUE_WIND_LOOP_STOP then
+		stop_wind_loop(self)
+		return
+	end
+	if cue == CUE_COLLAPSE then
+		play_component("#explosion_crunch_004", 0.9)
+	end
+end
+
+function init(self)
+	app_runtime.init()
+	self.logger = app_log.get("audio")
+	self.music_enabled = true
+	self.music_playing = false
+	self.wind_loop_playing = false
+	start_music(self)
+	self.logger:info("Audio controller initialized.")
+end
+
+function on_message(self, message_id, message, sender)
+	if message_id == MSG_PLAY_AUDIO then
+		play_cue(self, message.cue)
+	elseif message_id == MSG_OPTIONS_SET_MUSIC then
+		set_music_enabled(self, message.enabled == 1)
+	end
+end

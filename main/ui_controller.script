@@ -1,0 +1,75 @@
+local app_bus = require("main.app.bus")
+local app_log = require("main.app.log")
+local app_runtime = require("main.app.runtime")
+local messages = require("main.app.messages")
+
+local MSG_BOOT_START = messages.BOOT_START
+local MSG_MENU_RESTART = messages.MENU_RESTART
+local MSG_MENU_START = messages.MENU_START
+
+local function collect_spawned_ids(spawned_objects)
+	local ids = {}
+	if type(spawned_objects) ~= "table" then
+		return ids
+	end
+
+	for _, id in pairs(spawned_objects) do
+		table.insert(ids, id)
+	end
+	return ids
+end
+
+local function show_menu(self)
+	if self.menu_visible then
+		return
+	end
+
+	self.menu_ids = collect_spawned_ids(collectionfactory.create("#main_menu_factory"))
+	self.menu_visible = #self.menu_ids > 0
+	if self.menu_visible then
+		self.logger:info("Main menu opened.")
+		app_bus.emit(app_bus.EVENT_MENU_OPENED)
+	end
+end
+
+local function close_menu(self)
+	if not self.menu_visible then
+		return
+	end
+
+	local menu_ids = self.menu_ids
+	self.menu_ids = nil
+	self.menu_visible = false
+	if menu_ids and #menu_ids > 0 then
+		go.delete(menu_ids, true)
+	end
+	self.logger:info("Main menu closed.")
+	app_bus.emit(app_bus.EVENT_MENU_CLOSED)
+end
+
+function init(self)
+	app_runtime.init()
+	messages.send_to(".", "acquire_input_focus")
+
+	self.logger = app_log.get("ui")
+	self.menu_ids = nil
+	self.menu_visible = false
+
+	messages.send_to("#", MSG_BOOT_START)
+end
+
+function final(self)
+	close_menu(self)
+end
+
+function on_message(self, message_id, message, sender)
+	if message_id == MSG_BOOT_START then
+		show_menu(self)
+	elseif message_id == MSG_MENU_START then
+		close_menu(self)
+		messages.send_to(messages.URL_LOADER, MSG_MENU_START)
+	elseif message_id == MSG_MENU_RESTART then
+		close_menu(self)
+		messages.send_to(messages.URL_LOADER, MSG_MENU_RESTART)
+	end
+end

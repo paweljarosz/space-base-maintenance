@@ -1,0 +1,10 @@
+mesh: "/builtins/assets/gltf/sphere.gltf"
+name: "skybox"
+materials {
+  name: "default"
+  material: "/assets/materials/skybox.material"
+  textures {
+    sampler: "cubemap"
+    texture: "/assets/textures/sky_24_cubemap_2k/planet_sky.cubemap"
+  }
+}

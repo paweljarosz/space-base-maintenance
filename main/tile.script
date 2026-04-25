@@ -1,0 +1,45 @@
+go.property("deposit", 0)
+
+local messages = require("main.app.messages")
+
+local SELECTED = vmath.vector4(0.76, 0.90, 1.04, 1.0)
+local NORMAL = vmath.vector4(1.0, 1.0, 1.0, 1.0)
+local DEPOSIT = vmath.vector4(1.06, 0.92, 0.70, 1.0)
+
+local function apply_visibility(self)
+	messages.send_to("#terrain", "enable")
+
+	if self.deposit then
+		messages.send_to("#deposit", "enable")
+	else
+		messages.send_to("#deposit", "disable")
+	end
+end
+
+local function apply_tint(self)
+	local terrain_tint = self.deposit and DEPOSIT or NORMAL
+	local deposit_tint = vmath.vector4(1.10, 0.86, 0.54, 1.0)
+
+	if self.selected then
+		terrain_tint = SELECTED
+		deposit_tint = vmath.vector4(1.08, 0.96, 0.72, 1.0)
+	end
+
+	apply_visibility(self)
+	go.set("#terrain", "tint", terrain_tint)
+	go.set("#deposit", "tint", deposit_tint)
+end
+
+function init(self)
+	self.deposit = self.deposit ~= 0
+	self.selected = false
+
+	apply_tint(self)
+end
+
+function on_message(self, message_id, message, sender)
+	if message_id == messages.SET_SELECTED then
+		self.selected = message.selected and true or false
+		apply_tint(self)
+	end
+end

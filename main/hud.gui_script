@@ -1,0 +1,596 @@
+local audio = require("main.audio")
+local druid = require("druid.druid")
+local app_log = require("main.app.log")
+local mathx = require("main.app.mathx")
+local app_runtime = require("main.app.runtime")
+local messages = require("main.app.messages")
+
+local MSG_CANCEL_BUILD = messages.CANCEL_BUILD
+local MSG_CHOOSE_BUILD = messages.CHOOSE_BUILD
+local MSG_INVITE_CREW = messages.INVITE_CREW
+local MSG_REPAIR_SELECTED = messages.REPAIR_SELECTED
+local MSG_REQUEST_TRADE = messages.REQUEST_TRADE
+local MSG_RESTART_GAME = messages.RESTART_GAME
+local MSG_OPTIONS_SET_FXAA = messages.OPTIONS_SET_FXAA
+local MSG_OPTIONS_SET_MUSIC = messages.OPTIONS_SET_MUSIC
+local MSG_OPTIONS_SET_SHADOWS = messages.OPTIONS_SET_SHADOWS
+local MSG_SET_UI_PAUSE = messages.SET_UI_PAUSE
+local MSG_SET_BUILD_MODE = messages.SET_BUILD_MODE
+local MSG_SET_EVENT_POPUP = messages.SET_EVENT_POPUP
+local MSG_EVENT_CHOICE = messages.EVENT_CHOICE
+local MSG_SET_GAME_OVER = messages.SET_GAME_OVER
+local MSG_SET_HUD_STATE = messages.SET_HUD_STATE
+local MSG_SET_SELECTION = messages.SET_SELECTION
+local MSG_SET_TIME_SCALE = messages.SET_TIME_SCALE
+local GAME_TARGET = messages.URL_MAIN_CONTROLLER
+local LOADER_TARGET = messages.URL_LOADER
+local BUTTON_ACTIVE = vmath.vector4(0.82, 0.89, 0.97, 1.0)
+local BUTTON_NORMAL = vmath.vector4(0.52, 0.58, 0.66, 1.0)
+local BUTTON_DISABLED = vmath.vector4(0.18, 0.18, 0.20, 0.9)
+local PANEL_COLOR = vmath.vector4(0.10, 0.12, 0.16, 0.90)
+local STATUS_WARNING = vmath.vector4(0.95, 0.74, 0.36, 1.0)
+local STATUS_DANGER = vmath.vector4(0.95, 0.34, 0.34, 1.0)
+local STATUS_GOOD = vmath.vector4(0.80, 0.88, 0.97, 1.0)
+local TIME_ACTIVE = vmath.vector4(0.74, 0.66, 0.36, 1.0)
+local STAT_WARNING_RATIO = 0.20
+local STAT_CRITICAL_RATIO = 0.10
+
+local STAT_VISUALS = {
+	{ key = "power", label = "power_label", fill = "power_fill", high_is_bad = false },
+	{ key = "oxygen", label = "oxygen_label", fill = "oxygen_fill", high_is_bad = false },
+	{ key = "food", label = "food_label", fill = "food_fill", high_is_bad = false },
+	{ key = "waste", label = "waste_label", fill = "waste_fill", high_is_bad = true },
+	{ key = "stability", label = "stability_label", fill = "stability_fill", high_is_bad = false },
+}
+
+local BUILD_BUTTONS = {
+	{ key = "habitat", node = "build_habitat_btn", label = "build_habitat_label", short = "HUB", cost = 0 },
+	{ key = "solar", node = "build_solar_btn", label = "build_solar_label", short = "SOL", cost = 0 },
+	{ key = "wind", node = "build_wind_btn", label = "build_wind_label", short = "WIND", cost = 0 },
+	{ key = "oxygen", node = "build_oxygen_btn", label = "build_oxygen_label", short = "O2", cost = 0 },
+	{ key = "farm", node = "build_farm_btn", label = "build_farm_label", short = "FARM", cost = 0 },
+	{ key = "recycler", node = "build_recycler_btn", label = "build_recycler_label", short = "REC", cost = 0 },
+	{ key = "mine", node = "build_mine_btn", label = "build_mine_label", short = "MINE", cost = 0 },
+	{ key = "landing_pad", node = "build_pad_btn", label = "build_pad_label", short = "PAD", cost = 0 },
+}
+
+local TIME_BUTTONS = {
+	{ scale = 1, node = "time_1x_btn", label = "time_1x_label", caption = "1X" },
+	{ scale = 4, node = "time_4x_btn", label = "time_4x_label", caption = "4X" },
+}
+
+local function set_node_text(node_id, text)
+	gui.set_text(gui.get_node(node_id), text)
+end
+
+local function set_button_color(button_data, color)
+	gui.set_color(gui.get_node(button_data.node), color)
+end
+
+local function copy_color(color)
+	return vmath.vector4(color.x, color.y, color.z, color.w)
+end
+
+local function format_build_caption(button_data)
+	if button_data.cost and button_data.cost > 0 then
+		return string.format("%s (%d)", button_data.short, mathx.round(button_data.cost))
+	end
+
+	return button_data.short
+end
+
+local function apply_build_label(self, button_data)
+	set_node_text(button_data.label, format_build_caption(button_data))
+end
+
+local function set_control_enabled(node_id, control, enabled)
+	gui.set_color(gui.get_node(node_id), enabled and BUTTON_NORMAL or BUTTON_DISABLED)
+	control:set_enabled(enabled)
+end
+
+local function set_optional_action_button(button_id, label_id, control, visible, ready, label_text)
+	gui.set_enabled(gui.get_node(button_id), visible)
+	gui.set_enabled(gui.get_node(label_id), visible)
+
+	if not visible then
+		gui.set_color(gui.get_node(button_id), BUTTON_DISABLED)
+		control:set_enabled(false)
+		return
+	end
+
+	if label_text then
+		set_node_text(label_id, label_text)
+	end
+	gui.set_color(gui.get_node(button_id), ready and BUTTON_NORMAL or BUTTON_DISABLED)
+	control:set_enabled(true)
+end
+
+local function get_stat_warning_level(ratio, high_is_bad)
+	if high_is_bad then
+		if ratio >= 0.90 then
+			return 2
+		end
+		if ratio >= 0.80 then
+			return 1
+		end
+		return 0
+	end
+
+	if ratio <= STAT_CRITICAL_RATIO then
+		return 2
+	end
+	if ratio <= STAT_WARNING_RATIO then
+		return 1
+	end
+	return 0
+end
+
+local function create_stat_visuals(self)
+	self.stat_visuals = {}
+	for _, entry in ipairs(STAT_VISUALS) do
+		local label_node = gui.get_node(entry.label)
+		local fill_node = gui.get_node(entry.fill)
+		self.stat_visuals[entry.key] = {
+			high_is_bad = entry.high_is_bad and true or false,
+			label_node = label_node,
+			fill_node = fill_node,
+			label_default = copy_color(gui.get_color(label_node)),
+			fill_default = copy_color(gui.get_color(fill_node)),
+			level = 0,
+		}
+	end
+end
+
+local function update_stat_warning_visuals(self)
+	local blink_alpha = 0.55 + (math.abs(math.sin(self.warning_blink_timer * 6.0)) * 0.45)
+	for _, visual in pairs(self.stat_visuals) do
+		if visual.level <= 0 then
+			gui.set_color(visual.label_node, visual.label_default)
+			gui.set_color(visual.fill_node, visual.fill_default)
+		else
+			local base_color = visual.level == 2 and STATUS_DANGER or STATUS_WARNING
+			local blink_color = vmath.vector4(base_color.x, base_color.y, base_color.z, blink_alpha)
+			gui.set_color(visual.label_node, blink_color)
+			gui.set_color(visual.fill_node, blink_color)
+		end
+	end
+end
+
+local function set_stat_warning_level(self, key, ratio)
+	local visual = self.stat_visuals[key]
+	if not visual then
+		return
+	end
+
+	visual.level = get_stat_warning_level(ratio, visual.high_is_bad)
+end
+
+local function apply_invite_button_state(self, message)
+	local invite_cost_label = string.format("INV +1 /%dc", mathx.round(message.invite_cost))
+	if message.trade_pending == 1 then
+		set_node_text("invite_label", "TRADE INBOUND")
+		set_control_enabled("invite_btn", self.invite_button, false)
+		return
+	end
+
+	if message.invite_pending == 1 then
+		set_node_text("invite_label", string.format("INBOUND %.0fs", message.invite_timer))
+		set_control_enabled("invite_btn", self.invite_button, false)
+		return
+	end
+
+	set_node_text("invite_label", invite_cost_label)
+	set_control_enabled("invite_btn", self.invite_button, message.can_invite == 1)
+end
+
+local function update_build_buttons(self)
+	for _, button_data in ipairs(self.build_buttons) do
+		if self.build_mode == button_data.key then
+			set_button_color(button_data, BUTTON_ACTIVE)
+		elseif self.current_credits < button_data.cost then
+			set_button_color(button_data, BUTTON_DISABLED)
+		else
+			set_button_color(button_data, BUTTON_NORMAL)
+		end
+	end
+end
+
+local function update_time_buttons(self)
+	for _, button_data in ipairs(self.time_buttons) do
+		if self.time_scale == button_data.scale then
+			gui.set_color(gui.get_node(button_data.node), TIME_ACTIVE)
+		else
+			gui.set_color(gui.get_node(button_data.node), BUTTON_NORMAL)
+		end
+	end
+end
+
+local function on_build_pressed(self, build_key)
+	audio.play(audio.CUE_UI_SELECT)
+	messages.send_to(self.game_target, MSG_CHOOSE_BUILD, { build = build_key })
+end
+
+local function on_cancel_pressed(self)
+	messages.send_to(self.game_target, MSG_CANCEL_BUILD)
+end
+
+local function on_invite_pressed(self)
+	messages.send_to(self.game_target, MSG_INVITE_CREW)
+end
+
+local function on_repair_pressed(self)
+	messages.send_to(self.game_target, MSG_REPAIR_SELECTED)
+end
+
+local function on_trade_pressed(self)
+	messages.send_to(self.game_target, MSG_REQUEST_TRADE)
+end
+
+local function on_restart_pressed(self)
+	audio.play(audio.CUE_UI_CONFIRM)
+	messages.send_to(self.game_target, MSG_RESTART_GAME)
+end
+
+local function update_pause_state(self)
+	messages.send_to(self.loader_target, MSG_SET_UI_PAUSE, {
+		paused = (self.options_visible or self.event_visible) and 1 or 0,
+	})
+	if self.sync_game_pause then
+		messages.send_to(self.game_target, MSG_SET_UI_PAUSE, {
+			paused = (self.options_visible or self.event_visible) and 1 or 0,
+		})
+	end
+end
+
+local function set_options_visible(self, visible)
+	self.options_visible = visible and true or false
+	gui.set_enabled(gui.get_node("options_popup"), self.options_visible)
+	update_pause_state(self)
+end
+
+local function update_options_labels(self)
+	set_node_text("options_shadow_label", self.shadows_enabled and "Shadows: ON" or "Shadows: OFF")
+	set_node_text("options_fxaa_label", self.fxaa_enabled and "FXAA: ON" or "FXAA: OFF")
+	set_node_text("options_music_label", self.music_enabled and "Music: ON" or "Music: OFF")
+end
+
+local function on_options_pressed(self)
+	audio.play(audio.CUE_UI_CLICK)
+	set_options_visible(self, not self.options_visible)
+end
+
+local function on_options_close_pressed(self)
+	audio.play(audio.CUE_UI_BACK)
+	set_options_visible(self, false)
+end
+
+local function on_options_shadows_pressed(self)
+	audio.play(audio.CUE_UI_TOGGLE)
+	self.shadows_enabled = not self.shadows_enabled
+	update_options_labels(self)
+	messages.send_to(self.game_target, MSG_OPTIONS_SET_SHADOWS, { enabled = self.shadows_enabled and 1 or 0 })
+end
+
+local function on_options_music_pressed(self)
+	audio.play(audio.CUE_UI_TOGGLE)
+	self.music_enabled = not self.music_enabled
+	update_options_labels(self)
+	messages.send_to(self.game_target, MSG_OPTIONS_SET_MUSIC, { enabled = self.music_enabled and 1 or 0 })
+end
+
+local function on_options_fxaa_pressed(self)
+	audio.play(audio.CUE_UI_TOGGLE)
+	self.fxaa_enabled = not self.fxaa_enabled
+	update_options_labels(self)
+	messages.send_to(self.game_target, MSG_OPTIONS_SET_FXAA, { enabled = self.fxaa_enabled and 1 or 0 })
+end
+
+local function on_options_restart_pressed(self)
+	audio.play(audio.CUE_UI_CONFIRM)
+	set_options_visible(self, false)
+	messages.send_to(self.game_target, MSG_RESTART_GAME)
+end
+
+local function on_event_option_a_pressed(self)
+	audio.play(audio.CUE_UI_CONFIRM)
+	messages.send_to(self.game_target, MSG_EVENT_CHOICE, { option = 1 })
+end
+
+local function on_event_option_b_pressed(self)
+	audio.play(audio.CUE_UI_CONFIRM)
+	messages.send_to(self.game_target, MSG_EVENT_CHOICE, { option = 2 })
+end
+
+local function on_time_scale_pressed(self, scale)
+	audio.play(audio.CUE_UI_TOGGLE)
+	messages.send_to(self.game_target, MSG_SET_TIME_SCALE, { scale = scale })
+end
+
+local function create_build_buttons(self)
+	self.build_buttons = {}
+	for _, button_data in ipairs(BUILD_BUTTONS) do
+		apply_build_label(self, button_data)
+		button_data.button = self.druid:new_button(button_data.node, on_build_pressed, button_data.key)
+		table.insert(self.build_buttons, button_data)
+	end
+
+	self.cancel_button = self.druid:new_button("cancel_btn", on_cancel_pressed)
+	self.invite_button = self.druid:new_button("invite_btn", on_invite_pressed)
+	self.repair_button = self.druid:new_button("repair_btn", on_repair_pressed)
+	self.trade_button = self.druid:new_button("trade_btn", on_trade_pressed)
+	self.restart_button = self.druid:new_button("restart_btn", on_restart_pressed)
+	self.options_button = self.druid:new_button("options_btn", on_options_pressed)
+	self.options_close_button = self.druid:new_button("options_close_btn", on_options_close_pressed)
+	self.options_shadow_button = self.druid:new_button("options_shadow_btn", on_options_shadows_pressed)
+	self.options_fxaa_button = self.druid:new_button("options_fxaa_btn", on_options_fxaa_pressed)
+	self.options_music_button = self.druid:new_button("options_music_btn", on_options_music_pressed)
+	self.options_restart_button = self.druid:new_button("options_restart_btn", on_options_restart_pressed)
+	self.event_option_a_button = self.druid:new_button("event_option_a_btn", on_event_option_a_pressed)
+	self.event_option_b_button = self.druid:new_button("event_option_b_btn", on_event_option_b_pressed)
+end
+
+local function create_time_buttons(self)
+	self.time_buttons = {}
+	for _, button_data in ipairs(TIME_BUTTONS) do
+		set_node_text(button_data.label, button_data.caption)
+		button_data.button = self.druid:new_button(button_data.node, on_time_scale_pressed, button_data.scale)
+		table.insert(self.time_buttons, button_data)
+	end
+end
+
+local function create_progress_bars(self)
+	self.power_progress = self.druid:new_progress("power_fill", "x", 1)
+	self.oxygen_progress = self.druid:new_progress("oxygen_fill", "x", 1)
+	self.food_progress = self.druid:new_progress("food_fill", "x", 1)
+	self.waste_progress = self.druid:new_progress("waste_fill", "x", 0)
+	self.stability_progress = self.druid:new_progress("stability_fill", "x", 1)
+	self.minerals_progress = self.druid:new_progress("minerals_fill", "x", 0)
+	self.intel_progress = self.druid:new_progress("intel_fill", "x", 0)
+end
+
+local function apply_hud_state(self, message)
+	local power_ratio = message.power_max > 0 and (message.power / message.power_max) or 0
+	local oxygen_ratio = message.oxygen_max > 0 and (message.oxygen / message.oxygen_max) or 0
+	local food_ratio = message.food_max > 0 and (message.food / message.food_max) or 0
+	local waste_ratio = message.waste_max > 0 and (message.waste / message.waste_max) or 0
+	local stability_ratio = message.stability_max > 0 and (message.stability / message.stability_max) or 0
+	local minerals_ratio = message.minerals_max > 0 and (message.minerals / message.minerals_max) or 0
+	local intel_ratio = message.intelligence_goal > 0 and (message.intelligence / message.intelligence_goal) or 0
+
+	self.power_progress:set_to(power_ratio)
+	self.oxygen_progress:set_to(oxygen_ratio)
+	self.food_progress:set_to(food_ratio)
+	self.waste_progress:set_to(waste_ratio)
+	self.stability_progress:set_to(stability_ratio)
+	self.minerals_progress:set_to(minerals_ratio)
+	self.intel_progress:set_to(intel_ratio)
+	self.current_credits = message.credits
+	self.time_scale = message.time_scale or self.time_scale
+	self.shadows_enabled = message.shadows_enabled == 1
+	self.fxaa_enabled = message.fxaa_enabled == 1
+	self.music_enabled = message.music_enabled == 1
+	update_options_labels(self)
+
+	set_node_text("power_label", "Power " .. mathx.round(message.power) .. "/" .. mathx.round(message.power_max))
+	set_node_text("oxygen_label", "Oxygen " .. mathx.round(message.oxygen) .. "/" .. mathx.round(message.oxygen_max))
+	set_node_text("food_label", "Food " .. mathx.round(message.food) .. "/" .. mathx.round(message.food_max))
+	set_node_text("waste_label", "Waste " .. mathx.round(message.waste) .. "/" .. mathx.round(message.waste_max))
+	set_node_text("stability_label", "Stability " .. mathx.round(message.stability) .. "/" .. mathx.round(message.stability_max))
+	set_node_text("minerals_label", "Minerals " .. mathx.round(message.minerals) .. "/" .. mathx.round(message.minerals_max))
+	set_node_text("intel_label", "Intel " .. mathx.round(message.intelligence) .. "/" .. mathx.round(message.intelligence_goal))
+
+	local wind_summary = "Calm"
+	if message.wind_active == 1 then
+		wind_summary = mathx.round(message.wind_strength * 100) .. "%"
+	end
+
+	set_node_text("stats_text", string.format(
+		"Day %d  %s\nWind %s\nCredits %d\nCrew %d/%d",
+		message.day,
+		message.clock_text or "00:00",
+		wind_summary,
+		mathx.round(message.credits),
+		message.crew,
+		message.capacity
+	))
+
+	set_node_text("mission_text", message.mission_line or "Free Play")
+
+	set_node_text("status_text", message.alert or "")
+	gui.set_color(gui.get_node("status_text"), message.alert_good == 1 and STATUS_GOOD or STATUS_WARNING)
+
+	set_stat_warning_level(self, "power", power_ratio)
+	set_stat_warning_level(self, "oxygen", oxygen_ratio)
+	set_stat_warning_level(self, "food", food_ratio)
+	set_stat_warning_level(self, "waste", waste_ratio)
+	set_stat_warning_level(self, "stability", stability_ratio)
+	update_stat_warning_visuals(self)
+
+	for _, button_data in ipairs(self.build_buttons) do
+		button_data.cost = message[button_data.key .. "_cost"] or button_data.cost
+		apply_build_label(self, button_data)
+	end
+	update_build_buttons(self)
+	update_time_buttons(self)
+	apply_invite_button_state(self, message)
+
+	set_optional_action_button(
+		"repair_btn",
+		"repair_label",
+		self.repair_button,
+		message.repair_visible == 1,
+		message.can_repair == 1,
+		string.format("FIX %dc", mathx.round(message.repair_cost or 0))
+	)
+
+	set_optional_action_button(
+		"trade_btn",
+		"trade_label",
+		self.trade_button,
+		message.trade_visible == 1,
+		message.trade_ready == 1,
+		string.format("TRADE %dc", mathx.round(message.trade_cost or 0))
+	)
+end
+
+local function apply_selection(self, message)
+	set_node_text("selection_text", message.title .. "\n" .. message.body)
+end
+
+local function apply_game_over(self, message)
+	local panel = gui.get_node("game_over_panel")
+	gui.set_enabled(panel, message.enabled == 1)
+	gui.set_enabled(gui.get_node("restart_btn"), message.enabled == 1)
+	gui.set_enabled(gui.get_node("restart_label"), message.enabled == 1)
+	gui.set_enabled(gui.get_node("game_over_title"), message.enabled == 1)
+	gui.set_enabled(gui.get_node("game_over_body"), message.enabled == 1)
+
+	if message.enabled == 1 then
+		set_node_text("game_over_title", "BASE LOST")
+		set_node_text("game_over_body", string.format(
+			"Survived %d days\nExported %d intelligence\nPeak crew %d",
+			message.day,
+			message.total_exported,
+			message.max_crew
+		))
+	end
+end
+
+local function apply_event_popup(self, message)
+	local was_visible = self.event_visible
+	self.event_visible = message.enabled == 1
+	if self.event_visible and self.options_visible then
+		set_options_visible(self, false)
+	end
+	update_pause_state(self)
+	gui.set_enabled(gui.get_node("event_popup"), self.event_visible)
+	gui.set_enabled(gui.get_node("event_title"), self.event_visible)
+	gui.set_enabled(gui.get_node("event_body"), self.event_visible)
+	gui.set_enabled(gui.get_node("event_option_a_btn"), self.event_visible)
+	gui.set_enabled(gui.get_node("event_option_a_label"), self.event_visible)
+
+	if not self.event_visible then
+		gui.set_enabled(gui.get_node("event_option_b_btn"), false)
+		gui.set_enabled(gui.get_node("event_option_b_label"), false)
+		return
+	end
+
+	if not was_visible then
+		audio.play(audio.CUE_UI_QUESTION)
+		if self.logger then
+			self.logger:info("Event popup shown.", {
+				title = message.title or "Event",
+			})
+		end
+	end
+
+	set_node_text("event_title", message.title or "Event")
+	set_node_text("event_body", message.body or "")
+	set_node_text("event_option_a_label", message.option_a or "Acknowledge")
+
+	local has_option_b = message.has_option_b == 1
+	gui.set_enabled(gui.get_node("event_option_b_btn"), has_option_b)
+	gui.set_enabled(gui.get_node("event_option_b_label"), has_option_b)
+	if has_option_b then
+		set_node_text("event_option_b_label", message.option_b or "Option 2")
+	end
+end
+
+function init(self)
+	app_runtime.init()
+	messages.send_to(".", "acquire_input_focus")
+
+	self.logger = app_log.get("hud")
+	self.druid = druid.new(self)
+	self.build_mode = nil
+	self.current_credits = 0
+	self.time_scale = 1
+	self.shadows_enabled = true
+	self.fxaa_enabled = true
+	self.music_enabled = true
+	self.options_visible = false
+	self.event_visible = false
+	self.sync_game_pause = false
+	self.warning_blink_timer = 0.0
+	self.game_target = GAME_TARGET
+	self.loader_target = LOADER_TARGET
+
+	create_build_buttons(self)
+	create_time_buttons(self)
+	create_progress_bars(self)
+	create_stat_visuals(self)
+	gui.set_color(gui.get_node("bottom_panel"), PANEL_COLOR)
+	gui.set_enabled(gui.get_node("game_over_panel"), false)
+	gui.set_enabled(gui.get_node("restart_btn"), false)
+	gui.set_enabled(gui.get_node("restart_label"), false)
+	gui.set_enabled(gui.get_node("game_over_title"), false)
+	gui.set_enabled(gui.get_node("game_over_body"), false)
+	gui.set_enabled(gui.get_node("options_popup"), false)
+	gui.set_enabled(gui.get_node("event_popup"), false)
+	gui.set_enabled(gui.get_node("event_title"), false)
+	gui.set_enabled(gui.get_node("event_body"), false)
+	gui.set_enabled(gui.get_node("event_option_a_btn"), false)
+	gui.set_enabled(gui.get_node("event_option_a_label"), false)
+	gui.set_enabled(gui.get_node("event_option_b_btn"), false)
+	gui.set_enabled(gui.get_node("event_option_b_label"), false)
+	set_node_text("mission_text", "Goal: Build Solar 0/1")
+	set_node_text("cancel_label", "CANCEL")
+	set_node_text("invite_label", "INV +1")
+	set_node_text("repair_label", "FIX")
+	set_node_text("trade_label", "TRADE")
+	set_button_color({ node = "cancel_btn" }, BUTTON_NORMAL)
+	set_control_enabled("invite_btn", self.invite_button, false)
+	set_optional_action_button("repair_btn", "repair_label", self.repair_button, false, false, nil)
+	set_optional_action_button("trade_btn", "trade_label", self.trade_button, false, false, nil)
+	update_options_labels(self)
+	set_options_visible(self, false)
+	update_build_buttons(self)
+	update_time_buttons(self)
+	update_stat_warning_visuals(self)
+	self.logger:info("HUD initialized.")
+end
+
+function final(self)
+	if self.logger then
+		self.logger:info("HUD finalized.")
+	end
+	self.druid:final()
+end
+
+function update(self, dt)
+	self.druid:update(dt)
+	self.warning_blink_timer = self.warning_blink_timer + dt
+	update_stat_warning_visuals(self)
+end
+
+function on_input(self, action_id, action)
+	local handled = self.druid:on_input(action_id, action)
+	if handled then
+		return true
+	end
+	if self.event_visible and action_id == hash("touch") then
+		return true
+	end
+	if self.options_visible and action_id == hash("touch") then
+		return true
+	end
+	return false
+end
+
+function on_message(self, message_id, message, sender)
+	self.druid:on_message(message_id, message, sender)
+
+	if message_id == MSG_SET_HUD_STATE then
+		self.sync_game_pause = true
+		apply_hud_state(self, message)
+	elseif message_id == MSG_SET_BUILD_MODE then
+		self.build_mode = message.build ~= "" and message.build or nil
+		update_build_buttons(self)
+	elseif message_id == MSG_SET_SELECTION then
+		apply_selection(self, message)
+	elseif message_id == MSG_SET_GAME_OVER then
+		apply_game_over(self, message)
+	elseif message_id == MSG_SET_EVENT_POPUP then
+		apply_event_popup(self, message)
+	end
+end

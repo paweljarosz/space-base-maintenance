@@ -1,0 +1,5 @@
+local DUST = "#dust"
+
+function init(self)
+	particlefx.play(DUST)
+end

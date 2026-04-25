@@ -1,0 +1,14 @@
+attribute highp vec4 position;
+
+uniform mediump mat4 view_proj;
+uniform mediump mat4 world;
+uniform mediump vec4 sky_offset;
+
+varying mediump vec3 var_texcoord0;
+
+void main()
+{
+	vec4 wvp_pos = view_proj * world * position;
+	gl_Position = wvp_pos.xyww;
+	var_texcoord0 = normalize(position.xyz + sky_offset.xyz);
+}

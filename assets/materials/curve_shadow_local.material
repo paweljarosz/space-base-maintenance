@@ -1,0 +1,28 @@
+name: "curve_shadow_local"
+tags: "shadow_local"
+vertex_program: "/assets/materials/curve_shadow_local.vp"
+fragment_program: "/light_and_shadows/materials/shadow/shadow.fp"
+vertex_space: VERTEX_SPACE_LOCAL
+vertex_constants {
+  name: "mtx_viewproj"
+  type: CONSTANT_TYPE_VIEWPROJ
+}
+vertex_constants {
+  name: "mtx_world"
+  type: CONSTANT_TYPE_WORLD
+}
+vertex_constants {
+  name: "curve_origin"
+  type: CONSTANT_TYPE_USER
+}
+vertex_constants {
+  name: "curve"
+  type: CONSTANT_TYPE_USER
+}
+samplers {
+  name: "tex0"
+  wrap_u: WRAP_MODE_REPEAT
+  wrap_v: WRAP_MODE_REPEAT
+  filter_min: FILTER_MODE_MIN_NEAREST
+  filter_mag: FILTER_MODE_MAG_NEAREST
+}

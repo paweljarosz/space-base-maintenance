@@ -1,0 +1,1242 @@
+local light = require("light_and_shadows.light")
+local light_and_shadows = require("light_and_shadows.light_and_shadows")
+local light_constants = require("light_and_shadows.constants")
+local catalog = require("main.game.catalog")
+local grid = require("main.game.grid")
+local pick = require("main.game.pick")
+local save_service = require("main.persistence.save_service")
+local sim = require("main.game.sim")
+local state_factory = require("main.game.state")
+local audio = require("main.audio")
+local app_bus = require("main.app.bus")
+local mathx = require("main.app.mathx")
+local messages = require("main.app.messages")
+local hud_presenter = require("main.presentation.hud_presenter")
+local selection_presenter = require("main.presentation.selection_presenter")
+local world_buildings = require("main.world.buildings")
+local world_shuttles = require("main.world.shuttles")
+local wavedash = require("main.wavedash")
+
+local MSG_CANCEL_BUILD = messages.CANCEL_BUILD
+local MSG_CHOOSE_BUILD = messages.CHOOSE_BUILD
+local MSG_INVITE_CREW = messages.INVITE_CREW
+local MSG_REPAIR_SELECTED = messages.REPAIR_SELECTED
+local MSG_REQUEST_TRADE = messages.REQUEST_TRADE
+local MSG_RESTART_GAME = messages.RESTART_GAME
+local MSG_SET_BUILD_MODE = messages.SET_BUILD_MODE
+local MSG_SET_EVENT_POPUP = messages.SET_EVENT_POPUP
+local MSG_EVENT_CHOICE = messages.EVENT_CHOICE
+local MSG_SET_GAME_OVER = messages.SET_GAME_OVER
+local MSG_SET_HUD_STATE = messages.SET_HUD_STATE
+local MSG_SET_UI_PAUSE = messages.SET_UI_PAUSE
+local MSG_SET_PREVIEW_STATE = messages.SET_PREVIEW_STATE
+local MSG_SET_SELECTED = messages.SET_SELECTED
+local MSG_SET_SELECTION = messages.SET_SELECTION
+local MSG_OPTIONS_SET_SHADOWS = messages.OPTIONS_SET_SHADOWS
+local MSG_OPTIONS_SET_MUSIC = messages.OPTIONS_SET_MUSIC
+local MSG_OPTIONS_SET_FXAA = messages.OPTIONS_SET_FXAA
+local MSG_SET_TIME_PROXY = messages.SET_TIME_PROXY
+local MSG_SET_TIME_SCALE = messages.SET_TIME_SCALE
+local MSG_SHUTTLE_FINISHED = messages.SHUTTLE_FINISHED
+local MSG_SHUTTLE_DOCKED = messages.SHUTTLE_DOCKED
+local MSG_SET_WIND_ACTIVE = messages.SET_WIND_ACTIVE
+local MSG_WIND_GUST_FINISHED = messages.WIND_GUST_FINISHED
+local MOUSE_BUTTON_RIGHT = hash("mouse_button_right")
+local MOUSE_BUTTON_2 = hash("mouse_button_2")
+local SHUTTLE_MISSION_CREW = hash("crew")
+local SHUTTLE_MISSION_TRADE = hash("trade")
+local SHUTTLE_MISSION_EVAC = hash("evac")
+
+local CAMERA_DISTANCE_MAX = 28.0
+local CAMERA_DISTANCE_MIN = 10.5
+local CAMERA_DRAG_THRESHOLD = 8.0
+local CAMERA_PITCH_MAX = -10.0
+local CAMERA_PITCH_MIN = -78.0
+local CAMERA_ROTATION_SPEED = 0.30
+local CAMERA_SMOOTHNESS = 8.0
+local CAMERA_ZOOM_STEP = 1.6
+local DAY_AMBIENT = vmath.vector4(0.40, 0.39, 0.37, 1.04)
+local NIGHT_AMBIENT = vmath.vector4(0.14, 0.17, 0.26, 0.72)
+local DAY_CLEAR = vmath.vector4(0.75, 0.27, 0.06, 1.0)
+local NIGHT_CLEAR = vmath.vector4(0.07, 0.1, 0.2, 1.0)
+local DAY_FOG = vmath.vector4(0.72, 0.63, 0.52, 0.62)
+local NIGHT_FOG = vmath.vector4(0.07, 0.1, 0.2, 0.6)
+local DAY_SHADOW = vmath.vector4(0.62, 0.54, 0.46, 0.0)
+local NIGHT_SHADOW = vmath.vector4(0.23, 0.26, 0.38, 0.0)
+local FOG_RANGE = vmath.vector4(8.0, 45.0, 1.0, 1.0)
+local SUN_ORBIT_RADIUS = 22.0
+local SUN_ORBIT_HEIGHT = 14.0
+local SUN_ORBIT_AZIMUTH_OFFSET = math.rad(-18.0)
+local PLACE_FX_OFFSET = vmath.vector3(0.0, 0.32, 0.0)
+local PREVIEW_HIDDEN_POSITION = vmath.vector3(0.0, -20.0, 0.0)
+local MISSION_NOTICE_DURATION = 4.0
+local SHADOW_BIAS_DESKTOP = 0.0020
+local SHADOW_BIAS_HTML5 = 0.0024
+local SHADOW_PROJECTION_SIZE_DESKTOP = 48.0
+local SHADOW_PROJECTION_SIZE_HTML5 = 36.0
+local SHADOW_PROJECTION_NEAR_DESKTOP = -80.0
+local SHADOW_PROJECTION_FAR_DESKTOP = 80.0
+local SHADOW_PROJECTION_NEAR_HTML5 = -70.0
+local SHADOW_PROJECTION_FAR_HTML5 = 70.0
+local SAVE_AUTOSAVE_INTERVAL = 2.0
+local get_building_integrity = world_buildings.get_building_integrity
+local get_build_cost = world_buildings.get_build_cost
+local get_invite_cost = world_buildings.get_invite_cost
+local peek_variant = world_buildings.peek_variant
+
+local BUILDINGS_CONFIG
+local SHUTTLES_CONFIG
+
+local function set_temporary_notice(self, text, duration)
+	if not self.state then
+		return
+	end
+
+	self.state.notice = text
+	self.state.notice_timer = duration or 4.0
+end
+
+local function play_audio_cue(cue)
+	audio.play(cue)
+end
+
+local function set_tile_selected(cell, selected)
+	if cell and cell.tile then
+		messages.send_to(cell.tile, MSG_SET_SELECTED, { selected = selected })
+	end
+end
+
+local function get_counts_and_caps(state)
+	local counts = sim.get_counts(state)
+	local caps = sim.get_resource_caps(counts)
+	local capacity = sim.get_capacity(counts)
+	return counts, caps, capacity
+end
+
+local function get_anchor_cell(state, x, y)
+	local cell = grid.get_cell(state.grid, x, y)
+	if not cell or not cell.building then
+		return nil
+	end
+
+	return grid.get_cell(state.grid, cell.building.anchor_x, cell.building.anchor_y)
+end
+
+local function get_anchor_building(state, x, y)
+	local anchor_cell = get_anchor_cell(state, x, y)
+	if not anchor_cell then
+		return nil, nil
+	end
+	return anchor_cell.building, anchor_cell
+end
+
+local function create_building_instance(self, position, build_key, explicit_variant, preview, animate_in)
+	return world_buildings.create_building_instance(self, position, build_key, explicit_variant, preview, animate_in)
+end
+
+local function store_pointer(self, action)
+	local screen_x = action.screen_x or action.x
+	local screen_y = action.screen_y or action.y
+	if screen_x and screen_y then
+		self.pointer_screen_x = screen_x
+		self.pointer_screen_y = screen_y
+	end
+end
+
+local function get_hover_state(self)
+	if not self.pointer_screen_x or not self.pointer_screen_y then
+		return nil
+	end
+
+	local world_position = pick.screen_to_plane(self.camera_go, self.camera_component, self.pointer_screen_x, self.pointer_screen_y, 0.0)
+	if not world_position then
+		return nil
+	end
+
+	local x, y = grid.world_to_cell(world_position)
+	if not x or not y then
+		return {
+			world_position = vmath.vector3(world_position.x, 0.0, world_position.z),
+			valid_cell = false,
+			can_place = false,
+		}
+	end
+
+	local cell_position = grid.cell_to_world(x, y)
+	local can_place = false
+	if self.state.build_mode then
+		local build_key = self.state.build_mode
+		local definition = catalog.BUILDINGS[build_key]
+		local has_credits = definition and self.state.resources.credits >= get_build_cost(self, build_key)
+		local can_place_on_cell = grid.can_place(self.state.grid, x, y, build_key)
+		can_place = can_place_on_cell and has_credits
+	end
+
+	return {
+		x = x,
+		y = y,
+		world_position = cell_position,
+		valid_cell = true,
+		can_place = can_place and true or false,
+	}
+end
+
+local function setup_camera(self)
+	local offset = catalog.CAMERA_POSITION - catalog.CAMERA_LOOK_AT
+	local horizontal_distance = math.sqrt((offset.x * offset.x) + (offset.z * offset.z))
+
+	self.camera_focus = vmath.vector3(catalog.CAMERA_LOOK_AT.x, catalog.CAMERA_LOOK_AT.y, catalog.CAMERA_LOOK_AT.z)
+	self.camera_target_yaw = math.deg(math.atan2(offset.x, offset.z))
+	self.camera_target_pitch = -math.deg(math.atan2(offset.y, horizontal_distance))
+	self.camera_target_distance = vmath.length(offset)
+	self.camera_yaw = self.camera_target_yaw
+	self.camera_pitch = self.camera_target_pitch
+	self.camera_distance = self.camera_target_distance
+end
+
+local function update_camera_transform(self, dt)
+	local blend = mathx.clamp(dt * CAMERA_SMOOTHNESS, 0.0, 1.0)
+	self.camera_yaw = mathx.mix(self.camera_yaw, self.camera_target_yaw, blend)
+	self.camera_pitch = mathx.mix(self.camera_pitch, self.camera_target_pitch, blend)
+	self.camera_distance = mathx.mix(self.camera_distance, self.camera_target_distance, blend)
+
+	local camera_yaw = vmath.quat_rotation_y(math.rad(self.camera_yaw))
+	local camera_pitch = vmath.quat_rotation_x(math.rad(self.camera_pitch))
+	local camera_rotation = camera_yaw * camera_pitch
+	local camera_position = self.camera_focus + vmath.rotate(camera_rotation, vmath.vector3(0.0, 0.0, self.camera_distance))
+
+	go.set_position(camera_position, self.camera_go)
+	go.set_rotation(camera_rotation, self.camera_go)
+end
+
+local function destroy_preview(self)
+	if self.preview_url then
+		go.delete(self.preview_url)
+		self.preview_url = nil
+		self.preview_build_key = nil
+		self.preview_variant = nil
+	end
+end
+
+local function destroy_shuttle(self)
+	return world_shuttles.destroy(self)
+end
+
+local function destroy_wind_loop(self)
+	if self.wind_loop_url then
+		play_audio_cue(audio.CUE_WIND_LOOP_STOP)
+		if self.logger then
+			self.logger:debug("Wind loop stopped.")
+		end
+		pcall(go.delete, self.wind_loop_url)
+		self.wind_loop_url = nil
+	end
+end
+
+local function has_active_shuttle_operation(self)
+	return world_shuttles.has_active(self)
+end
+
+local function has_shuttle_request_lock(self)
+	return world_shuttles.has_request_lock(self)
+end
+
+local function ensure_evacuation_for_overcapacity(self)
+	return world_shuttles.ensure_evacuation_for_overcapacity(self, SHUTTLES_CONFIG)
+end
+
+local function ensure_preview(self)
+	local build_key = self.state.build_mode
+	if not build_key then
+		destroy_preview(self)
+		return
+	end
+
+	local variant = peek_variant(self, build_key)
+	if self.preview_url and self.preview_build_key == build_key and self.preview_variant == variant then
+		return
+	end
+
+	destroy_preview(self)
+	local preview_url, preview_variant = create_building_instance(self, PREVIEW_HIDDEN_POSITION, build_key, nil, true, false)
+	self.preview_url = preview_url
+	self.preview_build_key = build_key
+	self.preview_variant = preview_variant
+end
+
+local function update_preview(self)
+	if not self.state.build_mode then
+		destroy_preview(self)
+		return
+	end
+
+	ensure_preview(self)
+	local hover = get_hover_state(self)
+	if not self.preview_url then
+		return
+	end
+
+	if not hover then
+		messages.send_to(self.preview_url, MSG_SET_PREVIEW_STATE, { visible = 0, can_place = 0 })
+		return
+	end
+
+	go.set_position(hover.world_position + vmath.vector3(0.0, 0.02, 0.0), self.preview_url)
+	messages.send_to(self.preview_url, MSG_SET_PREVIEW_STATE, {
+		visible = 1,
+		can_place = hover.can_place and 1 or 0,
+	})
+end
+
+local function spawn_place_fx(x, y)
+	factory.create("#place_smoke_factory", grid.cell_to_world(x, y) + PLACE_FX_OFFSET)
+end
+
+local function remove_wind_gust(self, gust_id)
+	for index = #self.wind_gusts, 1, -1 do
+		if self.wind_gusts[index] == gust_id then
+			table.remove(self.wind_gusts, index)
+			return
+		end
+	end
+end
+
+local function is_gameplay_paused(self)
+	if self.ui_pause then
+		return true
+	end
+
+	return self.state and self.state.pending_event and true or false
+end
+
+local function reset_wind_gust_timer(self)
+	local strength = self.state and self.state.effective_wind_strength or 1.0
+	local interval_scale = 1.0 / math.max(0.6, strength)
+	self.wind_gust_timer = mathx.random_range(catalog.WIND_GUST_INTERVAL_MIN, catalog.WIND_GUST_INTERVAL_MAX) * interval_scale
+end
+
+local function spawn_wind_gust(self)
+	local center = vmath.vector3(catalog.CAMERA_LOOK_AT.x, catalog.WIND_GUST_HEIGHT, catalog.CAMERA_LOOK_AT.z)
+	local gust_url = factory.create("#wind_gust_factory", center, nil, {
+		start_x = center.x,
+		start_y = center.y,
+		start_z = center.z,
+		end_x = center.x,
+		end_y = center.y,
+		end_z = center.z,
+		travel_time = mathx.random_range(catalog.WIND_GUST_TRAVEL_TIME_MIN, catalog.WIND_GUST_TRAVEL_TIME_MAX) / math.max(0.7, self.state.effective_wind_strength),
+	})
+	table.insert(self.wind_gusts, gust_url)
+end
+
+local function update_wind_loop(self)
+	if self.state.game_over or self.state.effective_wind_strength <= 0.05 then
+		destroy_wind_loop(self)
+		return
+	end
+
+	local center = vmath.vector3(catalog.CAMERA_LOOK_AT.x, catalog.WIND_GUST_HEIGHT, catalog.CAMERA_LOOK_AT.z)
+	if not self.wind_loop_url then
+		self.wind_loop_url = factory.create("#wind_loop_factory", center)
+		play_audio_cue(audio.CUE_WIND_LOOP_START)
+		if self.logger then
+			self.logger:debug("Wind loop started.", {
+				strength = self.state.effective_wind_strength,
+			})
+		end
+		return
+	end
+
+	go.set_position(center, self.wind_loop_url)
+end
+
+local function update_wind_gusts(self, dt)
+	if self.state.game_over then
+		return
+	end
+	if self.state.effective_wind_strength <= 0.05 then
+		return
+	end
+
+	self.wind_gust_timer = self.wind_gust_timer - (dt * math.max(0.8, self.state.effective_wind_strength))
+	if self.wind_gust_timer <= 0.0 then
+		spawn_wind_gust(self)
+		reset_wind_gust_timer(self)
+	end
+end
+
+local function update_wind_buildings(self, force)
+	local active = self.state.effective_wind_strength > 0.05
+	if not force and self.wind_active_sent == active then
+		return
+	end
+
+	self.wind_active_sent = active
+	grid.each_cell(self.state.grid, function(cell)
+		if cell.building and cell.building.is_anchor and cell.building.key == "wind" and cell.building.url then
+			messages.send_to(cell.building.url, MSG_SET_WIND_ACTIVE, { active = active })
+		end
+	end)
+end
+
+local function spawn_shuttle(self, mission, explicit_pad_position)
+	return world_shuttles.spawn(self, SHUTTLES_CONFIG, mission, explicit_pad_position)
+end
+
+local function try_start_evacuation_shuttle(self)
+	return world_shuttles.try_start_evacuation(self, SHUTTLES_CONFIG)
+end
+
+local function schedule_next_auto_trade(self)
+	return world_shuttles.schedule_next_auto_trade(self)
+end
+
+local function update_auto_trade(self)
+	return world_shuttles.update_auto_trade(self, SHUTTLES_CONFIG)
+end
+
+local function get_visual_time_of_day(self)
+	local visual_time = self.state.time_of_day
+	if not self.state.game_over then
+		visual_time = visual_time + self.step_accumulator
+	end
+
+	while visual_time >= catalog.DAY_LENGTH do
+		visual_time = visual_time - catalog.DAY_LENGTH
+	end
+
+	return visual_time
+end
+
+local function get_sun_cycle_angle(time_of_day)
+	local hour = mathx.time_to_hours(time_of_day, catalog.DAY_LENGTH, catalog.HOURS_PER_DAY)
+	return ((hour - catalog.DAY_START_HOUR) / catalog.HOURS_PER_DAY) * math.pi * 2.0
+end
+
+local function get_visual_sky_mix(time_of_day)
+	local hour = mathx.time_to_hours(time_of_day, catalog.DAY_LENGTH, catalog.HOURS_PER_DAY)
+	if hour < 6.0 then
+		return 0.0
+	end
+	if hour < 8.0 then
+		return mathx.smoothstep(6.0, 8.0, hour)
+	end
+	if hour < 19.0 then
+		return 1.0
+	end
+	if hour < 21.0 then
+		return 1.0 - mathx.smoothstep(19.0, 21.0, hour)
+	end
+	return 0.0
+end
+
+local function get_current_mission(self)
+	return catalog.TUTORIAL_MISSIONS[self.mission_index]
+end
+
+local function is_mission_complete(self, mission, counts, capacity)
+	if mission.goal_type == "building" then
+		return (counts[mission.key] or 0) + 0.0001 >= mission.target
+	end
+	if mission.goal_type == "crew" then
+		return self.state.crew + 0.0001 >= mission.target
+	end
+	if mission.goal_type == "capacity" then
+		return capacity + 0.0001 >= mission.target
+	end
+	if mission.goal_type == "exported_intel" then
+		return self.state.total_exported + 0.0001 >= mission.target
+	end
+	if mission.goal_type == "building_group" then
+		for _, goal in ipairs(mission.goals or {}) do
+			if (counts[goal.key] or 0) + 0.0001 < goal.target then
+				return false
+			end
+		end
+		return true
+	end
+	return false
+end
+
+local function set_mission_notice(self, text)
+	self.mission_notice = text
+	self.mission_notice_timer = MISSION_NOTICE_DURATION
+	self.hud_dirty = true
+end
+
+local function update_mission_notice(self, dt)
+	if self.mission_notice_timer <= 0.0 then
+		return
+	end
+
+	self.mission_notice_timer = math.max(0.0, self.mission_notice_timer - dt)
+	if self.mission_notice_timer <= 0.0 then
+		self.mission_notice = nil
+		self.hud_dirty = true
+	end
+end
+
+local function update_missions(self)
+	local counts, _, capacity = get_counts_and_caps(self.state)
+	local completed_title = nil
+	local next_title = nil
+
+	while true do
+		local mission = get_current_mission(self)
+		if not mission then
+			break
+		end
+
+		if not is_mission_complete(self, mission, counts, capacity) then
+			break
+		end
+
+		completed_title = mission.title
+		self.mission_index = self.mission_index + 1
+		local next_mission = get_current_mission(self)
+		next_title = next_mission and next_mission.title or nil
+	end
+
+	if not completed_title then
+		return
+	end
+
+	if next_title then
+		set_mission_notice(self, string.format("Mission complete: %s. Next: %s.", completed_title, next_title))
+	else
+		set_mission_notice(self, "Tutorial completed. Free play unlocked.")
+	end
+end
+
+local function spawn_building(self, x, y, build_key, explicit_variant, animate_in, purchased)
+	return world_buildings.spawn(self, BUILDINGS_CONFIG, x, y, build_key, explicit_variant, animate_in, purchased)
+end
+
+local function update_selection(self, x, y)
+	if self.state.selected_cell then
+		local previous = grid.get_cell(self.state.grid, self.state.selected_cell.x, self.state.selected_cell.y)
+		set_tile_selected(previous, false)
+	end
+
+	if x and y then
+		self.state.selected_cell = { x = x, y = y }
+		local current = grid.get_cell(self.state.grid, x, y)
+		set_tile_selected(current, true)
+	else
+		self.state.selected_cell = nil
+	end
+end
+
+BUILDINGS_CONFIG = {
+	get_anchor_building = get_anchor_building,
+	update_wind_buildings = update_wind_buildings,
+	update_selection = update_selection,
+	ensure_evacuation_for_overcapacity = ensure_evacuation_for_overcapacity,
+	try_start_evacuation_shuttle = try_start_evacuation_shuttle,
+	set_temporary_notice = set_temporary_notice,
+	play_audio_cue = play_audio_cue,
+	spawn_place_fx = spawn_place_fx,
+	update_missions = update_missions,
+	cue_ui_error = audio.CUE_UI_ERROR,
+	cue_repair = audio.CUE_REPAIR,
+	cue_build_place = audio.CUE_BUILD_PLACE,
+	cue_collapse = audio.CUE_COLLAPSE,
+}
+
+SHUTTLES_CONFIG = {
+	get_building_integrity = get_building_integrity,
+	get_counts = sim.get_counts,
+	get_capacity = sim.get_capacity,
+	set_temporary_notice = set_temporary_notice,
+	play_audio_cue = play_audio_cue,
+	request_trade = sim.request_trade,
+	complete_trade = sim.complete_trade,
+	crew_mission = SHUTTLE_MISSION_CREW,
+	trade_mission = SHUTTLE_MISSION_TRADE,
+	evac_mission = SHUTTLE_MISSION_EVAC,
+	cue_shuttle_landing = audio.CUE_SHUTTLE_LANDING,
+}
+
+local function update_building_integrity_visuals(self)
+	return world_buildings.update_integrity_visuals(self, BUILDINGS_CONFIG)
+end
+
+local function try_repair_selected_building(self, x, y)
+	return world_buildings.try_repair_selected(self, BUILDINGS_CONFIG, x, y)
+end
+
+local function get_selected_anchor_building(self)
+	return world_buildings.get_selected_anchor_building(self, BUILDINGS_CONFIG)
+end
+
+local function try_trade_from_landing_pad(self, x, y)
+	local success, reason = sim.request_trade(self.state, catalog.MANUAL_TRADE_REQUEST_COST)
+	if not success then
+		set_temporary_notice(self, reason or "Trade request failed.", 4.0)
+		play_audio_cue(audio.CUE_UI_ERROR)
+		self.hud_dirty = true
+		return true
+	end
+
+	spawn_shuttle(self, SHUTTLE_MISSION_TRADE, grid.cell_to_world(x, y))
+	schedule_next_auto_trade(self)
+	self.hud_dirty = true
+	return true
+end
+
+local function try_repair_from_selection(self)
+	if self.state.build_mode then
+		set_temporary_notice(self, "Exit build mode before repairing.", 3.5)
+		play_audio_cue(audio.CUE_UI_ERROR)
+		self.hud_dirty = true
+		return true
+	end
+
+	local building, selected = get_selected_anchor_building(self)
+	if not building or not selected then
+		set_temporary_notice(self, "Select a damaged module first.", 3.5)
+		play_audio_cue(audio.CUE_UI_ERROR)
+		self.hud_dirty = true
+		return true
+	end
+
+	return try_repair_selected_building(self, selected.x, selected.y)
+end
+
+local function try_trade_from_selection(self)
+	if self.state.build_mode then
+		set_temporary_notice(self, "Exit build mode before requesting trade.", 3.5)
+		play_audio_cue(audio.CUE_UI_ERROR)
+		self.hud_dirty = true
+		return true
+	end
+
+	local building, selected = get_selected_anchor_building(self)
+	if not building or not selected or building.key ~= "landing_pad" then
+		set_temporary_notice(self, "Select a Shuttle Pad first.", 3.5)
+		play_audio_cue(audio.CUE_UI_ERROR)
+		self.hud_dirty = true
+		return true
+	end
+	if has_active_shuttle_operation(self) then
+		set_temporary_notice(self, "A shuttle operation is already in progress.", 3.5)
+		play_audio_cue(audio.CUE_UI_ERROR)
+		self.hud_dirty = true
+		return true
+	end
+
+	return try_trade_from_landing_pad(self, selected.x, selected.y)
+end
+
+local function cancel_current_selection(self)
+	local had_selection = self.state.build_mode ~= nil or self.state.selected_cell ~= nil
+	if not had_selection then
+		return false
+	end
+
+	self.state.build_mode = nil
+	update_selection(self, nil, nil)
+	set_temporary_notice(self, "Selection cleared.", 3.0)
+	play_audio_cue(audio.CUE_UI_BACK)
+	self.hud_dirty = true
+	return true
+end
+
+local function build_selection_payload(self)
+	return selection_presenter.build({
+		state = self.state,
+		build_mode = self.state.build_mode,
+		selected_cell = self.state.selected_cell,
+		pending_trade = self.state.pending_trade,
+		shuttle_active = has_active_shuttle_operation(self),
+		get_anchor_building = get_anchor_building,
+		get_building_integrity = get_building_integrity,
+		get_build_cost = function(build_key)
+			return get_build_cost(self, build_key)
+		end,
+	})
+end
+
+local function build_event_popup_payload(self)
+	local pending_event = sim.get_pending_event(self.state)
+	local prompt = pending_event and sim.get_event_prompt(pending_event) or nil
+	return hud_presenter.event_popup(pending_event, prompt)
+end
+
+local function build_hud_state_payload(self, counts, caps, capacity)
+	local selected_building = get_selected_anchor_building(self)
+	return hud_presenter.build_state({
+		state = self.state,
+		counts = counts,
+		caps = caps,
+		capacity = capacity,
+		mission = get_current_mission(self),
+		mission_notice = self.mission_notice,
+		mission_notice_timer = self.mission_notice_timer,
+		visual_time = get_visual_time_of_day(self),
+		selected_building = selected_building,
+		shuttle_request_locked = has_shuttle_request_lock(self),
+		ui_pause = self.ui_pause,
+		options_shadows = self.options_shadows,
+		options_fxaa = self.options_fxaa,
+		options_music = self.options_music,
+		time_scale = self.time_scale,
+		get_build_cost = function(build_key)
+			return get_build_cost(self, build_key)
+		end,
+		get_invite_cost = function()
+			return get_invite_cost(self)
+		end,
+		get_building_integrity = get_building_integrity,
+	})
+end
+
+local function send_hud(self)
+	local counts, caps, capacity = get_counts_and_caps(self.state)
+	messages.send_to(self.hud_url, MSG_SET_HUD_STATE, build_hud_state_payload(self, counts, caps, capacity))
+	messages.send_to(self.hud_url, MSG_SET_BUILD_MODE, hud_presenter.build_mode(self.state.build_mode))
+	messages.send_to(self.hud_url, MSG_SET_GAME_OVER, hud_presenter.game_over({
+		state = self.state,
+	}))
+	messages.send_to(self.hud_url, MSG_SET_SELECTION, build_selection_payload(self))
+	messages.send_to(self.hud_url, MSG_SET_EVENT_POPUP, build_event_popup_payload(self))
+	self.hud_dirty = false
+end
+
+local function try_place_building(self, x, y)
+	return world_buildings.try_place(self, BUILDINGS_CONFIG, x, y)
+end
+
+local function handle_grid_click(self, x, y)
+	if self.state.game_over or self.state.pending_event or self.ui_pause then
+		return
+	end
+
+	if self.state.build_mode and try_place_building(self, x, y) then
+		return
+	end
+
+	if not self.state.build_mode and self.state.selected_cell and self.state.selected_cell.x == x and self.state.selected_cell.y == y then
+		local building = get_anchor_building(self.state, x, y)
+		if building then
+			if try_repair_selected_building(self, x, y) then
+				return
+			end
+		end
+	end
+
+	update_selection(self, x, y)
+	self.hud_dirty = true
+end
+
+local function clear_world(self)
+	destroy_preview(self)
+	destroy_shuttle(self)
+	destroy_wind_loop(self)
+	for _, gust_url in ipairs(self.wind_gusts) do
+		pcall(go.delete, gust_url)
+	end
+	self.wind_gusts = {}
+
+	if not self.state then
+		return
+	end
+
+	grid.each_cell(self.state.grid, function(cell)
+		if cell.building and cell.building.url then
+			go.delete(cell.building.url)
+		end
+		if cell.tile then
+			go.delete(cell.tile)
+		end
+	end)
+end
+
+local function spawn_tiles(self)
+	grid.each_cell(self.state.grid, function(cell)
+		local tile_url = factory.create("#tile_factory", grid.cell_to_world(cell.x, cell.y), nil, {
+			deposit = cell.deposit and 1 or 0,
+		})
+		cell.tile = tile_url
+	end)
+end
+
+local function spawn_starting_buildings(self)
+	for _, entry in ipairs(catalog.STARTING_BUILDINGS) do
+		spawn_building(self, entry.x, entry.y, entry.key, entry.variant, false, false)
+	end
+end
+
+local SAVE_SERVICE_CONFIG = {
+	autosave_interval = SAVE_AUTOSAVE_INTERVAL,
+	camera_pitch_min = CAMERA_PITCH_MIN,
+	camera_pitch_max = CAMERA_PITCH_MAX,
+	camera_distance_min = CAMERA_DISTANCE_MIN,
+	camera_distance_max = CAMERA_DISTANCE_MAX,
+	create_state = state_factory.create,
+	get_building_integrity = get_building_integrity,
+	spawn_building = spawn_building,
+	get_anchor_building = get_anchor_building,
+	reset_wind_gust_timer = reset_wind_gust_timer,
+	destroy_preview = destroy_preview,
+	spawn_tiles = spawn_tiles,
+	spawn_starting_buildings = spawn_starting_buildings,
+	ensure_evacuation_for_overcapacity = ensure_evacuation_for_overcapacity,
+	try_start_evacuation_shuttle = try_start_evacuation_shuttle,
+	schedule_next_auto_trade = schedule_next_auto_trade,
+	update_wind_buildings = update_wind_buildings,
+	update_selection = update_selection,
+	set_mission_notice = set_mission_notice,
+	get_current_mission = get_current_mission,
+	spawn_shuttle = spawn_shuttle,
+	complete_trade = sim.complete_trade,
+	crew_mission = SHUTTLE_MISSION_CREW,
+	trade_mission = SHUTTLE_MISSION_TRADE,
+}
+
+local function restart_run(self)
+	clear_world(self)
+	save_service.setup_run(self, nil, SAVE_SERVICE_CONFIG)
+	if self.logger then
+		self.logger:info("Run restarted.")
+	end
+	app_bus.emit(app_bus.EVENT_RUN_RESTARTED, {
+		restored = false,
+	})
+end
+
+local function apply_shadow_settings(self)
+	light_and_shadows.shadow = self.options_shadows and true or false
+	messages.send_to("@render:", "set_shadows_enabled", {
+		enabled = self.options_shadows and 1 or 0,
+	})
+end
+
+local function apply_fxaa_settings(self)
+	light_and_shadows.fxaa = self.options_fxaa and true or false
+	messages.send_to("@render:", "set_fxaa_enabled", {
+		enabled = self.options_fxaa and 1 or 0,
+	})
+end
+
+local function update_lighting(self, dt)
+	local visual_time = get_visual_time_of_day(self)
+	local sky_mix = get_visual_sky_mix(visual_time)
+	local storm_mix = self.state.storm_timer > 0.0 and 0.35 or 0.0
+	local visual_sky_mix = mathx.clamp(sky_mix - storm_mix, 0.0, 1.0)
+	local clear_color = mathx.mix_color(NIGHT_CLEAR, DAY_CLEAR, visual_sky_mix)
+	local fog_density = mathx.mix(NIGHT_FOG.w, DAY_FOG.w, visual_sky_mix)
+	local fog_color = vmath.vector4(clear_color.x, clear_color.y, clear_color.z, fog_density)
+	local ambient = mathx.mix_color(NIGHT_AMBIENT, DAY_AMBIENT, visual_sky_mix)
+	local shadow = mathx.mix_color(NIGHT_SHADOW, DAY_SHADOW, visual_sky_mix)
+
+	local angle = get_sun_cycle_angle(visual_time)
+	local azimuth = angle + SUN_ORBIT_AZIMUTH_OFFSET
+	local sun_position = vmath.vector4(
+		math.cos(azimuth) * SUN_ORBIT_RADIUS,
+		math.sin(angle) * SUN_ORBIT_HEIGHT,
+		math.sin(azimuth) * SUN_ORBIT_RADIUS,
+		0.0
+	)
+
+	light_constants.sun_position = sun_position
+	light_constants.sun_color = mathx.mix_color(vmath.vector4(0.24, 0.28, 0.42, 0.0), vmath.vector4(0.94, 0.87, 0.72, 0.0), visual_sky_mix)
+	light_constants.shadow_color = shadow
+	light_constants.fog_color = fog_color
+	light_constants.fog = FOG_RANGE
+	light_constants.ambient = ambient
+	light_constants.clear_color = clear_color
+	messages.send_to("@render:", "clear_color", { color = clear_color })
+
+	local camera_position = go.get_position(self.camera_go)
+	local distance = vmath.length(camera_position - catalog.CAMERA_LOOK_AT)
+	light.set_position(go.get_rotation(self.camera_go), catalog.CAMERA_LOOK_AT, camera_position, distance)
+	light.update(self, dt)
+end
+
+function init(self)
+	require("main.app.runtime").init()
+	messages.send_to(".", "acquire_input_focus")
+
+	self.logger = require("main.app.log").get("main")
+	math.randomseed(os.time())
+	light.reset(self)
+	self.options_shadows = true
+	self.options_fxaa = true
+	self.options_music = true
+	self.time_scale = 1.0
+	self.auto_trade_empty_visit = false
+	light_and_shadows.shadow = true
+	light_and_shadows.upscale = false
+	light_and_shadows.blur = false
+	light_and_shadows.max_lights = 4
+	light_and_shadows.depth_bias = SHADOW_BIAS_DESKTOP
+	light_and_shadows.set_orthographic_projection(
+		SHADOW_PROJECTION_SIZE_DESKTOP,
+		SHADOW_PROJECTION_SIZE_DESKTOP,
+		SHADOW_PROJECTION_NEAR_DESKTOP,
+		SHADOW_PROJECTION_FAR_DESKTOP
+	)
+
+	local system_info = sys.get_sys_info()
+	if system_info and system_info.system_name == "HTML5" then
+		-- Reduce visible shadow-map stepping on WebGL targets.
+		self.options_fxaa = true
+		light_and_shadows.depth_bias = SHADOW_BIAS_HTML5
+		light_and_shadows.set_orthographic_projection(
+			SHADOW_PROJECTION_SIZE_HTML5,
+			SHADOW_PROJECTION_SIZE_HTML5,
+			SHADOW_PROJECTION_NEAR_HTML5,
+			SHADOW_PROJECTION_FAR_HTML5
+		)
+	end
+
+	local loaded_snapshot = save_service.load_snapshot()
+	save_service.apply_runtime_options(self, loaded_snapshot)
+	apply_shadow_settings(self)
+	apply_fxaa_settings(self)
+
+	self.camera_go = "camera"
+	self.camera_component = "camera#camera"
+	self.hud_url = messages.URL_HUD
+	self.time_controller = nil
+	self.pointer_screen_x = nil
+	self.pointer_screen_y = nil
+	self.touch_down = false
+	self.touch_drag_distance = 0.0
+	self.camera_dragging = false
+	self.hud_dirty = true
+	self.ui_pause = false
+	self.save_timer = SAVE_AUTOSAVE_INTERVAL
+	self.wind_gusts = {}
+	self.wind_loop_url = nil
+
+	setup_camera(self)
+	save_service.setup_run(self, loaded_snapshot, SAVE_SERVICE_CONFIG)
+	audio.set_music_enabled(self.options_music)
+	self.logger:info("Main controller initialized.", {
+		restored = loaded_snapshot ~= nil,
+	})
+
+	-- Dismiss the platform loading screen once the main world is ready.
+	wavedash.update_load_progress(1)
+	wavedash.init()
+end
+
+function final(self)
+	if self.logger then
+		self.logger:info("Main controller finalized.")
+	end
+	save_service.save_progress(self, SAVE_SERVICE_CONFIG)
+	clear_world(self)
+end
+
+function update(self, dt)
+	local gameplay_paused = is_gameplay_paused(self)
+
+	if not self.state.game_over then
+		if not gameplay_paused then
+			self.step_accumulator = self.step_accumulator + dt
+			while self.step_accumulator >= catalog.SIM_STEP do
+				sim.advance(self.state, catalog.SIM_STEP)
+				update_building_integrity_visuals(self)
+				update_wind_buildings(self, false)
+				update_auto_trade(self)
+				self.step_accumulator = self.step_accumulator - catalog.SIM_STEP
+				self.hud_dirty = true
+				if self.state.pending_event then
+					break
+				end
+			end
+			update_missions(self)
+		else
+			self.hud_dirty = true
+		end
+	elseif not self.game_over_reported then
+		self.hud_dirty = true
+		self.game_over_reported = true
+		save_service.save_progress(self, SAVE_SERVICE_CONFIG)
+	end
+
+	if not gameplay_paused then
+		update_mission_notice(self, dt)
+		update_camera_transform(self, dt)
+		update_wind_loop(self)
+		update_wind_gusts(self, dt)
+		update_preview(self)
+		update_lighting(self, dt)
+	end
+	self.save_timer = self.save_timer - dt
+	if self.save_timer <= 0.0 then
+		save_service.save_progress(self, SAVE_SERVICE_CONFIG)
+	end
+
+	if self.hud_dirty then
+		send_hud(self)
+	end
+end
+
+local function handle_choose_build(self, message)
+	if self.state.game_over then
+		return
+	end
+
+	local build_key = message.build
+	if self.state.build_mode == build_key then
+		self.state.build_mode = nil
+		set_temporary_notice(self, "Build mode cleared.", 3.0)
+		if self.logger then
+			self.logger:debug("Build mode cleared.", {
+				build_key = build_key,
+			})
+		end
+		self.hud_dirty = true
+		return
+	end
+
+	if build_key == "landing_pad" then
+		local counts = sim.get_counts(self.state)
+		if counts.landing_pad >= catalog.LANDING_PAD_MAX_COUNT then
+			self.state.build_mode = nil
+			set_temporary_notice(self, "Only one Shuttle Pad can be built.", 3.5)
+			self.hud_dirty = true
+			return
+		end
+	end
+
+	self.state.build_mode = build_key
+	local definition = catalog.BUILDINGS[build_key]
+	local build_cost = get_build_cost(self, build_key)
+	local placement_hint = definition.deposit_only and "Click an amber deposit tile." or "Click a free tile."
+	set_temporary_notice(
+		self,
+		string.format("%s selected for %d credits. %s", definition.label, mathx.round(build_cost), placement_hint),
+		4.0
+	)
+	if self.logger then
+		self.logger:debug("Build mode selected.", {
+			build_key = build_key,
+			cost = build_cost,
+		})
+	end
+	self.hud_dirty = true
+end
+
+local function handle_invite_crew(self)
+	if self.state.game_over then
+		return
+	end
+	if has_active_shuttle_operation(self) then
+		set_temporary_notice(self, "A shuttle operation is already in progress.", 3.5)
+		play_audio_cue(audio.CUE_UI_ERROR)
+		self.hud_dirty = true
+		return
+	end
+
+	local invite_cost = get_invite_cost(self)
+	local success, reason = sim.request_invite(self.state, invite_cost)
+	if success then
+		self.state.invite_purchase_count = (self.state.invite_purchase_count or 0) + 1
+		spawn_shuttle(self, SHUTTLE_MISSION_CREW)
+		if self.logger then
+			self.logger:info("Crew invite accepted.", {
+				cost = invite_cost,
+			})
+		end
+	elseif reason then
+		set_temporary_notice(self, reason, 3.5)
+		play_audio_cue(audio.CUE_UI_ERROR)
+		if self.logger then
+			self.logger:warn("Crew invite rejected.", {
+				reason = reason,
+				cost = invite_cost,
+			})
+		end
+	end
+	self.hud_dirty = true
+end
+
+local function handle_event_choice(self, message)
+	if not self.state.pending_event then
+		return
+	end
+
+	local option = mathx.round(message.option or 1)
+	local resolved, reason = sim.resolve_pending_event(self.state, option)
+	if not resolved and reason then
+		self.state.alert = reason
+	end
+	if self.logger then
+		self.logger:info("Event choice processed.", {
+			resolved = resolved and true or false,
+			option = option,
+			reason = reason,
+		})
+	end
+	self.hud_dirty = true
+	send_hud(self)
+	save_service.save_progress(self, SAVE_SERVICE_CONFIG)
+end
+
+local function handle_shuttle_finished(self)
+	return world_shuttles.handle_finished(self, SHUTTLES_CONFIG)
+end
+
+local function handle_shuttle_docked(self, message)
+	return world_shuttles.handle_docked(self, SHUTTLES_CONFIG, message)
+end
+
+local function handle_set_time_proxy(self, _, sender)
+	self.time_controller = sender
+	if self.time_controller then
+		messages.send_to(self.time_controller, MSG_SET_TIME_SCALE, { scale = self.time_scale })
+	end
+	self.hud_dirty = true
+end
+
+local function handle_set_time_scale(self, message)
+	local scale = mathx.clamp(message.scale or 1.0, catalog.TIME_SPEED_MIN, catalog.TIME_SPEED_MAX)
+	self.time_scale = scale
+	if self.time_controller then
+		messages.send_to(self.time_controller, MSG_SET_TIME_SCALE, { scale = scale })
+	end
+	set_temporary_notice(self, string.format("Time set to %dX.", mathx.round(scale)), 3.5)
+	if self.logger then
+		self.logger:info("Time scale updated.", {
+			scale = scale,
+		})
+	end
+	self.hud_dirty = true
+	save_service.save_progress(self, SAVE_SERVICE_CONFIG)
+end
+
+local function handle_options_toggle(self, option_key, message, apply_function, notice_enabled, notice_disabled)
+	self[option_key] = message.enabled == 1
+	if apply_function then
+		apply_function(self)
+	end
+	if option_key == "options_music" then
+		audio.set_music_enabled(self.options_music)
+	end
+	set_temporary_notice(self, self[option_key] and notice_enabled or notice_disabled, 3.5)
+	if self.logger then
+		self.logger:info("Option changed.", {
+			option = option_key,
+			enabled = self[option_key] and true or false,
+		})
+	end
+	self.hud_dirty = true
+	save_service.save_progress(self, SAVE_SERVICE_CONFIG)
+end
+
+local MESSAGE_HANDLERS = {
+	[MSG_CHOOSE_BUILD] = handle_choose_build,
+	[MSG_CANCEL_BUILD] = cancel_current_selection,
+	[MSG_INVITE_CREW] = handle_invite_crew,
+	[MSG_REPAIR_SELECTED] = function(self)
+		if not self.state.game_over then
+			try_repair_from_selection(self)
+		end
+	end,
+	[MSG_REQUEST_TRADE] = function(self)
+		if not self.state.game_over then
+			try_trade_from_selection(self)
+		end
+	end,
+	[MSG_RESTART_GAME] = restart_run,
+	[MSG_EVENT_CHOICE] = handle_event_choice,
+	[MSG_SET_UI_PAUSE] = function(self, message)
+		self.ui_pause = message.paused == 1
+		self.hud_dirty = true
+	end,
+	[MSG_SHUTTLE_FINISHED] = handle_shuttle_finished,
+	[MSG_SHUTTLE_DOCKED] = handle_shuttle_docked,
+	[MSG_SET_TIME_PROXY] = handle_set_time_proxy,
+	[MSG_SET_TIME_SCALE] = handle_set_time_scale,
+	[MSG_OPTIONS_SET_SHADOWS] = function(self, message)
+		handle_options_toggle(self, "options_shadows", message, apply_shadow_settings, "Shadows enabled.", "Shadows disabled.")
+	end,
+	[MSG_OPTIONS_SET_FXAA] = function(self, message)
+		handle_options_toggle(self, "options_fxaa", message, apply_fxaa_settings, "FXAA enabled.", "FXAA disabled.")
+	end,
+	[MSG_OPTIONS_SET_MUSIC] = function(self, message)
+		handle_options_toggle(self, "options_music", message, nil, "Music enabled.", "Music muted.")
+	end,
+	[MSG_WIND_GUST_FINISHED] = function(self, _, sender)
+		remove_wind_gust(self, sender.path)
+	end,
+}
+
+function on_message(self, message_id, message, sender)
+	local handler = MESSAGE_HANDLERS[message_id]
+	if not handler then
+		return
+	end
+
+	handler(self, message, sender)
+end
+
+function on_input(self, action_id, action)
+	store_pointer(self, action)
+
+	if (action_id == MOUSE_BUTTON_RIGHT or action_id == MOUSE_BUTTON_2) and action.pressed then
+		return cancel_current_selection(self)
+	end
+
+	if self.state and (self.state.pending_event or self.ui_pause) then
+		return false
+	end
+
+	if action_id == hash("mouse_wheel_up") and action.value == 1 then
+		self.camera_target_distance = mathx.clamp(self.camera_target_distance - CAMERA_ZOOM_STEP, CAMERA_DISTANCE_MIN, CAMERA_DISTANCE_MAX)
+		return true
+	end
+
+	if action_id == hash("mouse_wheel_down") and action.value == 1 then
+		self.camera_target_distance = mathx.clamp(self.camera_target_distance + CAMERA_ZOOM_STEP, CAMERA_DISTANCE_MIN, CAMERA_DISTANCE_MAX)
+		return true
+	end
+
+	if action_id ~= hash("touch") then
+		return false
+	end
+
+	if action.pressed then
+		self.touch_down = true
+		self.touch_drag_distance = 0.0
+		self.camera_dragging = false
+		return false
+	end
+
+	if self.touch_down and not action.released then
+		local dx = action.dx or 0.0
+		local dy = action.dy or 0.0
+		self.touch_drag_distance = self.touch_drag_distance + math.abs(dx) + math.abs(dy)
+		if self.touch_drag_distance > CAMERA_DRAG_THRESHOLD then
+			self.camera_dragging = true
+		end
+		if self.camera_dragging then
+			self.camera_target_yaw = self.camera_target_yaw - (dx * CAMERA_ROTATION_SPEED)
+			self.camera_target_pitch = mathx.clamp(self.camera_target_pitch + (dy * CAMERA_ROTATION_SPEED), CAMERA_PITCH_MIN, CAMERA_PITCH_MAX)
+			return true
+		end
+	end
+
+	if not action.released then
+		return false
+	end
+
+	self.touch_down = false
+	if self.camera_dragging then
+		self.camera_dragging = false
+		return true
+	end
+
+	local hover = get_hover_state(self)
+	if not hover or not hover.valid_cell then
+		return false
+	end
+
+	handle_grid_click(self, hover.x, hover.y)
+	return true
+end

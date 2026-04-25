@@ -1,0 +1,198 @@
+script: "/popups/main_menu/main_menu.gui_script"
+fonts {
+  name: "ui"
+  font: "/assets/fonts/main.font"
+}
+nodes {
+  position {
+    x: 480.0
+    y: 320.0
+  }
+  size {
+    x: 200.0
+    y: 100.0
+  }
+  type: TYPE_BOX
+  id: "root"
+  adjust_mode: ADJUST_MODE_STRETCH
+  layer: "graphics"
+  inherit_alpha: true
+  size_mode: SIZE_MODE_AUTO
+}
+nodes {
+  size {
+    x: 1800.0
+    y: 1200.0
+  }
+  color {
+    x: 0.0
+    y: 0.0
+    z: 0.0
+  }
+  type: TYPE_BOX
+  id: "dim"
+  parent: "root"
+  layer: "graphics"
+  inherit_alpha: true
+  alpha: 0.45
+}
+nodes {
+  size {
+    x: 440.0
+    y: 280.0
+  }
+  color {
+    x: 0.08
+    y: 0.1
+    z: 0.14
+  }
+  type: TYPE_BOX
+  id: "panel"
+  parent: "root"
+  layer: "graphics"
+  inherit_alpha: true
+  alpha: 0.96
+}
+nodes {
+  position {
+    y: 78.0
+  }
+  scale {
+    x: 0.82
+    y: 0.82
+  }
+  size {
+    x: 360.0
+    y: 48.0
+  }
+  color {
+    x: 0.98
+    y: 0.93
+    z: 0.82
+  }
+  type: TYPE_TEXT
+  text: "SPACE BASE MAINTENANCE"
+  font: "ui"
+  id: "title"
+  parent: "panel"
+  layer: "text"
+  inherit_alpha: true
+  shadow_alpha: 0.0
+}
+nodes {
+  position {
+    y: 30.0
+  }
+  scale {
+    x: 0.48
+    y: 0.48
+  }
+  size {
+    x: 660.0
+    y: 80.0
+  }
+  color {
+    x: 0.88
+    y: 0.92
+    z: 0.98
+  }
+  type: TYPE_TEXT
+  text: "Build, repair, survive, and keep the colony alive."
+  font: "ui"
+  id: "subtitle"
+  parent: "panel"
+  layer: "text"
+  inherit_alpha: true
+  shadow_alpha: 0.0
+}
+nodes {
+  position {
+    y: -30.0
+  }
+  size {
+    x: 270.0
+    y: 44.0
+  }
+  color {
+    x: 0.29
+    y: 0.35
+    z: 0.44
+  }
+  type: TYPE_BOX
+  id: "start_btn"
+  parent: "panel"
+  layer: "graphics"
+  inherit_alpha: true
+}
+nodes {
+  scale {
+    x: 0.52
+    y: 0.52
+  }
+  size {
+    x: 360.0
+    y: 36.0
+  }
+  color {
+    x: 0.96
+    y: 0.98
+  }
+  type: TYPE_TEXT
+  text: "START / CONTINUE"
+  font: "ui"
+  id: "start_label"
+  parent: "start_btn"
+  layer: "text"
+  inherit_alpha: true
+  shadow_alpha: 0.0
+}
+nodes {
+  position {
+    y: -88.0
+  }
+  size {
+    x: 270.0
+    y: 44.0
+  }
+  color {
+    x: 0.34
+    y: 0.22
+    z: 0.2
+  }
+  type: TYPE_BOX
+  id: "restart_btn"
+  parent: "panel"
+  layer: "graphics"
+  inherit_alpha: true
+}
+nodes {
+  scale {
+    x: 0.52
+    y: 0.52
+  }
+  size {
+    x: 360.0
+    y: 36.0
+  }
+  color {
+    x: 0.99
+    y: 0.95
+    z: 0.92
+  }
+  type: TYPE_TEXT
+  text: "RESTART RUN"
+  font: "ui"
+  id: "restart_label"
+  parent: "restart_btn"
+  layer: "text"
+  inherit_alpha: true
+  shadow_alpha: 0.0
+}
+layers {
+  name: "graphics"
+}
+layers {
+  name: "text"
+}
+material: "/builtins/materials/gui.material"
+adjust_reference: ADJUST_REFERENCE_PARENT

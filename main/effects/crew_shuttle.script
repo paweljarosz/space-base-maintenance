@@ -1,0 +1,178 @@
+go.property("dock_x", 0.0)
+go.property("dock_y", 0.0)
+go.property("dock_z", 0.0)
+go.property("approach_time", 2.3)
+go.property("touchdown_time", 0.7)
+go.property("hold_time", 2.0)
+go.property("depart_time", 3.0)
+go.property("mission", hash("crew"))
+
+local app_log = require("main.app.log")
+local app_runtime = require("main.app.runtime")
+local messages = require("main.app.messages")
+
+local START_OFFSET = vmath.vector3(-7.4, 13.8, 6.6)
+local EXIT_OFFSET = vmath.vector3(5.8, 16.2, -8.8)
+local HOVER_OFFSET = vmath.vector3(0.0, 2.35, 0.0)
+local DOCK_OFFSET = vmath.vector3(0.0, 0.42, 0.0)
+local TOUCHDOWN_DROP = vmath.vector3(0.0, 0.07, 0.0)
+local START_SCALE = vmath.vector3(0.82, 0.82, 0.82)
+local LANDING_SQUASH = vmath.vector3(1.08, 0.84, 1.08)
+local NORMAL_SCALE = vmath.vector3(1.0, 1.0, 1.0)
+local LANDING = "#landing"
+local THRUST = "#thrust"
+local THRUST_BURST = "#thrust_burst"
+local ENGINE_LOOP = "#engine_loop"
+local BULB_FACTORY = "#bulb_factory"
+local MSG_SHUTTLE_FINISHED = messages.SHUTTLE_FINISHED
+local MSG_SHUTTLE_DOCKED = messages.SHUTTLE_DOCKED
+local THRUST_LIGHT_COLOR = vmath.vector4(1.0, 0.78, 0.42, 1.0)
+local THRUST_LIGHT_OFFSETS = {
+	vmath.vector3(-0.18, -0.08, 0.08),
+	vmath.vector3(0.18, -0.08, 0.08),
+}
+
+local begin_departure
+local finish_touchdown
+
+local function remove_thrust_lights(self)
+	for index = #self.thrust_lights, 1, -1 do
+		pcall(go.delete, self.thrust_lights[index])
+		table.remove(self.thrust_lights, index)
+	end
+end
+
+local function spawn_thrust_lights(self)
+	if #self.thrust_lights > 0 then
+		return
+	end
+
+	for _, offset in ipairs(THRUST_LIGHT_OFFSETS) do
+		local light_url = factory.create(BULB_FACTORY, go.get_position() + offset, nil, {
+			power = 21.0,
+			static = false,
+			color = THRUST_LIGHT_COLOR,
+		})
+		go.set_parent(light_url, go.get_id(), true)
+		table.insert(self.thrust_lights, light_url)
+	end
+end
+
+local function stop_thrust(self)
+	particlefx.stop(THRUST)
+	sound.stop(THRUST_BURST)
+	sound.stop(ENGINE_LOOP)
+	remove_thrust_lights(self)
+end
+
+local function play_thrust(self)
+	sound.stop(THRUST_BURST)
+	sound.stop(ENGINE_LOOP)
+	particlefx.play(THRUST)
+	sound.play(THRUST_BURST, { gain = 0.92 })
+	sound.play(ENGINE_LOOP, { gain = 0.52 })
+	spawn_thrust_lights(self)
+end
+
+local function play_landing()
+	particlefx.play(LANDING)
+end
+
+local function notify_docked(self)
+	if self.docked_notified then
+		return
+	end
+
+	self.docked_notified = true
+	if self.logger then
+		self.logger:info("Shuttle docked.", {
+			mission = tostring(self.mission),
+		})
+	end
+	messages.send_to(messages.URL_MAIN_CONTROLLER, MSG_SHUTTLE_DOCKED, {
+		mission = self.mission,
+	})
+end
+
+local function delete_self(self)
+	stop_thrust(self)
+	if self.logger then
+		self.logger:info("Shuttle finished flight.", {
+			mission = tostring(self.mission),
+		})
+	end
+	messages.send_to(messages.URL_MAIN_CONTROLLER, MSG_SHUTTLE_FINISHED)
+	go.delete()
+end
+
+function begin_departure(self)
+	play_thrust(self)
+	go.animate(".", "position", go.PLAYBACK_ONCE_FORWARD, self.hover_position, go.EASING_OUTSINE, self.depart_time * 0.34, 0.0)
+	go.animate(".", "position", go.PLAYBACK_ONCE_FORWARD, self.exit_position, go.EASING_INOUTSINE, self.depart_time * 0.66, self.depart_time * 0.34, function()
+		delete_self(self)
+	end)
+	go.animate(".", "scale", go.PLAYBACK_ONCE_FORWARD, START_SCALE, go.EASING_INBACK, self.depart_time * 0.66, self.depart_time * 0.34)
+end
+
+function finish_touchdown(self)
+	go.animate(".", "position", go.PLAYBACK_ONCE_FORWARD, self.dock_position, go.EASING_OUTBOUNCE, self.touchdown_time * 0.34, 0.0)
+	go.animate(".", "scale", go.PLAYBACK_ONCE_FORWARD, NORMAL_SCALE, go.EASING_OUTBACK, self.touchdown_time * 0.34, 0.0)
+	notify_docked(self)
+	timer.delay(0.18, false, function()
+		stop_thrust(self)
+	end)
+	timer.delay(self.hold_time, false, function()
+		begin_departure(self)
+	end)
+end
+
+local function begin_touchdown(self)
+	play_landing()
+	go.animate(".", "position", go.PLAYBACK_ONCE_FORWARD, self.dock_position - TOUCHDOWN_DROP, go.EASING_INQUAD, self.touchdown_time * 0.66, 0.0, function()
+		finish_touchdown(self)
+	end)
+	go.animate(".", "scale", go.PLAYBACK_ONCE_FORWARD, LANDING_SQUASH, go.EASING_INOUTSINE, self.touchdown_time * 0.66, 0.0)
+end
+
+local function begin_approach(self)
+	play_thrust(self)
+	go.animate(".", "position", go.PLAYBACK_ONCE_FORWARD, self.hover_position, go.EASING_OUTSINE, self.approach_time, 0.0, function()
+		begin_touchdown(self)
+	end)
+	go.animate(".", "scale", go.PLAYBACK_ONCE_FORWARD, NORMAL_SCALE, go.EASING_OUTBACK, self.approach_time * 0.52, 0.0)
+end
+
+function init(self)
+	app_runtime.init()
+	local pad_position = vmath.vector3(self.dock_x, self.dock_y, self.dock_z)
+	self.logger = app_log.get("shuttle")
+	self.approach_time = self.approach_time
+	self.touchdown_time = self.touchdown_time
+	self.hold_time = self.hold_time
+	self.depart_time = self.depart_time
+	self.thrust_lights = {}
+	self.docked_notified = false
+	self.dock_position = pad_position + DOCK_OFFSET
+	self.hover_position = self.dock_position + HOVER_OFFSET
+	self.start_position = self.dock_position + START_OFFSET
+	self.exit_position = self.dock_position + EXIT_OFFSET
+
+	go.set_position(self.start_position)
+	go.set_scale(START_SCALE)
+	self.logger:info("Shuttle initialized.", {
+		mission = tostring(self.mission),
+		dock_x = self.dock_x,
+		dock_y = self.dock_y,
+		dock_z = self.dock_z,
+	})
+	begin_approach(self)
+end
+
+function final(self)
+	if self.logger then
+		self.logger:debug("Shuttle finalized.", {
+			mission = tostring(self.mission),
+		})
+	end
+	stop_thrust(self)
+end

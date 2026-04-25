@@ -1,0 +1,43 @@
+local catalog = require("main.game.catalog")
+local mathx = require("main.app.mathx")
+local light_constants = require("light_and_shadows.constants")
+
+local SUN = "#sun"
+local HIDDEN_POSITION = vmath.vector3(0.0, -100.0, 0.0)
+local SUN_SCALE_MAX = 1.0
+local SUN_SCALE_MIN = 0.7
+local SUN_DISTANCE = 70.0
+local SUN_Y_OFFSET = 2.2
+local SUN_Y_VISIBILITY_OFFSET = 4.0
+local SUN_Y_VISIBILITY_RANGE = 8.0
+local SUNRISE_TINT = vmath.vector4(1.0, 0.62, 0.28, 1.0)
+local DAY_TINT = vmath.vector4(1.0, 0.96, 0.78, 1.0)
+
+local function set_hidden()
+	go.set_position(HIDDEN_POSITION)
+	go.set(SUN, "tint", vmath.vector4(0.0, 0.0, 0.0, 0.0))
+end
+
+function init(self)
+	set_hidden()
+end
+
+function update(self, dt)
+	local raw_position = light_constants.sun_position
+	local visibility = mathx.clamp((raw_position.y + SUN_Y_VISIBILITY_OFFSET) / SUN_Y_VISIBILITY_RANGE, 0.0, 1.0)
+	if visibility <= 0.0 then
+		set_hidden()
+		return
+	end
+
+	local sun_direction = vmath.normalize(vmath.vector3(raw_position.x, raw_position.y, raw_position.z))
+	local sun_position = catalog.CAMERA_LOOK_AT + (sun_direction * SUN_DISTANCE)
+	sun_position.y = sun_position.y + SUN_Y_OFFSET
+	local tint = mathx.mix_color(SUNRISE_TINT, DAY_TINT, visibility)
+	tint.w = 0.72 + (visibility * 0.28)
+	local scale = mathx.mix(SUN_SCALE_MIN, SUN_SCALE_MAX, visibility)
+
+	go.set_position(sun_position)
+	go.set_scale(vmath.vector3(scale, scale, scale))
+	go.set(SUN, "tint", tint)
+end
